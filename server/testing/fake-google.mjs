@@ -49,6 +49,7 @@ export function loadServer(codePath = 'server/Code.gs') {
   const properties = new Map();
   const cache = new Map();
   const emails = [];
+  let permissionChecks = 0;
   const spreadsheet = {
     getId: () => 'sheet-id',
     setSpreadsheetTimeZone() {},
@@ -73,6 +74,7 @@ export function loadServer(codePath = 'server/Code.gs') {
       getScriptCache: () => ({ get: (key) => cache.get(key) ?? null, put: (key, value) => cache.set(key, value) }),
     },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },
+    ScriptApp: { AuthMode: { FULL: 'FULL' }, requireAllScopes: () => permissionChecks++ },
     MailApp: {
       sendEmail(email) {
         if (emails.isFull) throw new Error('Service invoked too many times for one day: email.');
@@ -88,6 +90,7 @@ export function loadServer(codePath = 'server/Code.gs') {
   return {
     sheets,
     emails,
+    permissionChecks: () => permissionChecks,
     password: properties.get('SELLER_PASSWORD'),
     setup: () => context.setup(),
     post: (contents) => context.doPost({ postData: { contents } }).content,

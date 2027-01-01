@@ -81,6 +81,10 @@ describe('order service', () => {
     expect(server.emails[0].body).toContain('Total: RM149.00');
   });
 
+  it('asks for missing permissions during setup', () => {
+    expect(server.permissionChecks()).toBe(1);
+  });
+
   it('keeps the order when the email cannot be sent', () => {
     server.emails.isFull = true;
     const placed = server.call('placeOrder', order()).result;

@@ -817,6 +817,7 @@ var OnlineOrder = (() => {
   var RATE_WINDOW_SECONDS = 600;
   var RATE_LIMITS = { logIn: 20, placeOrder: 100 };
   function setup() {
+    ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     spreadsheet.setSpreadsheetTimeZone(TIME_ZONE);
     for (const { name, headers } of Object.values(SHEETS)) {

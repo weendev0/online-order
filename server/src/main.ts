@@ -12,6 +12,9 @@ const RATE_LIMITS: Partial<Record<Action, number>> = { logIn: 20, placeOrder: 10
 
 /** Run by hand once, and after an update that adds a column. Keeps the existing rows and the seller password. */
 export function setup(): void {
+  // Google lets people leave out single permissions. Without this, a missing one only shows when an email fails.
+  ScriptApp.requireAllScopes(ScriptApp.AuthMode.FULL);
+
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   spreadsheet.setSpreadsheetTimeZone(TIME_ZONE);
 
