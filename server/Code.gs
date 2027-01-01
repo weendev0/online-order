@@ -42,7 +42,7 @@ var OnlineOrder = (() => {
         category: "Gift sets",
         name: "Set A",
         chineseName: "礼盒 A",
-        description: "Pineapple tarts (ball), chocolate cookies, seaweed egg rolls, crab stick crisps, Moon Heong dried pork and a bag",
+        description: "Pineapple tarts (ball), chocolate cookies, chicken floss rolls, crab stick crisps, Moon Heong dried pork and a bag",
         unit: "set",
         price: 142,
         isPromoEligible: false,
@@ -117,7 +117,7 @@ var OnlineOrder = (() => {
       {
         id: "seaweed-egg-roll",
         category: "Homemade cookies and snacks",
-        name: "Seaweed Egg Rolls",
+        name: "Chicken Floss Rolls",
         chineseName: "",
         description: "",
         unit: "jar",
