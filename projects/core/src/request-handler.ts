@@ -1,6 +1,7 @@
 import { Shop } from './catalog';
 import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus, PlacedOrder } from './order';
 import { validateCustomer } from './order-rules';
+import { OrderAlerts, validateOrderAlerts } from './order-alerts';
 import { isOrderingOpen, validateLastOrderDate } from './order-window';
 import { OrderNotifier, OrderStore, SellerSessions, SettingsStore } from './ports';
 import { priceItems } from './pricing';
@@ -26,6 +27,7 @@ export interface SellerData {
   readonly orders: readonly Order[];
   readonly excelUrl: string;
   readonly lastOrderDate: string;
+  readonly orderAlerts: OrderAlerts;
 }
 
 /** Every request the two apps can send: its input and its result. */
@@ -38,6 +40,7 @@ export interface RequestMap {
   updateOrder: { input: UpdateOrderInput & { token: string }; result: Order };
   resendReceipt: { input: { token: string; number: string }; result: null };
   setLastOrderDate: { input: { token: string; lastOrderDate: string }; result: { lastOrderDate: string } };
+  setOrderAlerts: { input: { token: string; orderAlerts: OrderAlerts }; result: OrderAlerts };
 }
 
 export type Action = keyof RequestMap;
@@ -60,11 +63,13 @@ export class RequestHandler {
         orders: [...this.store.getOrders()].reverse(),
         excelUrl: this.sessions.excelUrl,
         lastOrderDate: this.settings.getLastOrderDate(),
+        orderAlerts: this.settings.getOrderAlerts(),
       };
     },
     updateOrder: (input) => this.updateOrder(input),
     resendReceipt: (input) => this.resendReceipt(input),
     setLastOrderDate: (input) => this.setLastOrderDate(input),
+    setOrderAlerts: (input) => this.setOrderAlerts(input),
   };
 
   constructor(
@@ -82,18 +87,26 @@ export class RequestHandler {
 
   /** Emails after saving, so a slow or failed email never blocks or loses an order. */
   private placeOrder(input: PlaceOrderInput): PlacedOrder {
-    const order = this.saveNewOrder(input);
-    return { ...order, isEmailSent: order.customer.email !== '' && this.notifier.sendSummary(order) };
+    const { order, isNew } = this.saveNewOrder(input);
+    const isEmailSent = order.customer.email !== '' && this.notifier.sendSummary(order);
+    if (isNew) this.alertSellers(order);
+    return { ...order, isEmailSent };
   }
 
-  private saveNewOrder(input: PlaceOrderInput): Order {
+  private alertSellers(order: Order): void {
+    const { isOn, emails } = this.settings.getOrderAlerts();
+    if (isOn && emails.length > 0) this.notifier.alertSellers(order, emails);
+  }
+
+  /** Sending the same request again returns the order that is already saved. */
+  private saveNewOrder(input: PlaceOrderInput): { order: Order; isNew: boolean } {
     if (!/^[\da-f-]{36}$/.test(String(input.requestId))) throw new UserError('Please refresh the app and try again.');
     const customer = validateCustomer(input.customer);
 
     return this.store.runExclusively(() => {
       const orders = this.store.getOrders();
       const savedOrder = orders.find((order) => order.requestId === input.requestId);
-      if (savedOrder) return savedOrder;
+      if (savedOrder) return { order: savedOrder, isNew: false };
       if (!isOrderingOpen(this.settings.getLastOrderDate(), this.now())) {
         throw new UserError('Sorry, orders are now closed. Thank you so much for your support!');
       }
@@ -113,7 +126,7 @@ export class RequestHandler {
         isPaid: false,
       };
       this.store.add(order);
-      return order;
+      return { order, isNew: true };
     });
   }
 
@@ -151,6 +164,13 @@ export class RequestHandler {
     const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
     this.settings.setLastOrderDate(lastOrderDate);
     return { lastOrderDate };
+  }
+
+  private setOrderAlerts(input: { token: string; orderAlerts: OrderAlerts }): OrderAlerts {
+    this.requireSeller(input.token);
+    const alerts = validateOrderAlerts(input.orderAlerts);
+    this.settings.setOrderAlerts(alerts);
+    return alerts;
   }
 
   private logIn(password: string): { token: string } {

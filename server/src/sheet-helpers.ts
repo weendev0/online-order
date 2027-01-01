@@ -19,3 +19,11 @@ export function replaceRows(sheet: GoogleAppsScript.Spreadsheet.Sheet, rows: Cel
   if (oldRowCount > 0) sheet.getRange(2, 1, oldRowCount, sheet.getLastColumn()).clearContent();
   if (rows.length > 0) sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
 }
+
+export function isYes(value: Cell | undefined): boolean {
+  return (
+    String(value ?? '')
+      .trim()
+      .toLowerCase() === 'yes'
+  );
+}

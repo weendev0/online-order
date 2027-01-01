@@ -46,7 +46,8 @@ On an iPhone, open the address in Safari, then tap **Share > Add to Home Screen*
 - **Change orders in the seller app**, not in the sheet. "Order items" and "To prepare" are rebuilt after each change.
 - **Excel:** in the seller app, open **More > Download Excel**, or use **File > Download** in Google Sheets.
 - **Stop orders after a date:** in the seller app, open **More > Last order date**.
-- **Emails:** summaries are sent from the Google account that deployed the web app. Run `setup` and deploy with that same account. A free account can send to about 100 people a day;
+- **New order emails:** in the seller app, open **More > New order emails** to turn them on or off and choose who gets them.
+- **Emails:** summaries are sent from the Google account that deployed the web app. Run `setup` and deploy with that same account. A free account can send to about 100 people a day, counting the customer and each seller for every order;
   after that, orders are still saved and the customer is asked to take a screenshot.
 - **New photo:** put it in `projects/customer/public/products` and write `products/<file name>` in the Photo column.
 

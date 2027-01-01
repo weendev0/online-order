@@ -1,6 +1,7 @@
 export * from './catalog';
 export * from './default-catalog';
 export * from './order';
+export * from './order-alerts';
 export * from './order-groups';
 export * from './order-rules';
 export * from './order-search';

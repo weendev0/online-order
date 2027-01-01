@@ -1,6 +1,10 @@
 import { Order, OrderLine, SetContents, lineSubtotal } from '../../projects/core/src';
-import { createReceiptHtml, toDetails } from './receipt-html';
+import { ReceiptWording, createReceiptHtml, toDetails } from './receipt-html';
 import { toRinggit } from './to-ringgit';
+
+interface Wording extends ReceiptWording {
+  readonly subject: string;
+}
 
 export interface OrderEmail {
   readonly subject: string;
@@ -9,20 +13,46 @@ export interface OrderEmail {
   readonly htmlBody: string;
 }
 
-export function createOrderEmail(order: Order, orderedAt: string, setContents: SetContents): OrderEmail {
-  return {
+/** The customer's receipt. */
+export function createReceipt(order: Order, orderedAt: string, setContents: SetContents): OrderEmail {
+  return createEmail(order, orderedAt, setContents, {
     subject: `新年快乐! Your order receipt ${order.number}`,
-    body: createPlainText(order, orderedAt, setContents),
-    htmlBody: createReceiptHtml(order, orderedAt, setContents),
+    greeting: `Happy New Year, ${order.customer.name}!`,
+    label: 'Order receipt',
+    message: 'Thank you, we got your order.',
+    details: toDetails(order),
+    footer: ['Wishing you and your family a prosperous new year.', 'To change your order, please contact us.'],
+  });
+}
+
+/** Tells the sellers about a new order. */
+export function createOrderAlert(order: Order, orderedAt: string, setContents: SetContents): OrderEmail {
+  const { number, customer, pricing } = order;
+  return createEmail(order, orderedAt, setContents, {
+    subject: `New order ${number} from ${customer.name.replace(/\s+/g, ' ')}, ${toRinggit(pricing.total)}`,
+    greeting: 'You have a new order!',
+    label: 'New order',
+    message: `From ${customer.name}`,
+    details: [...toDetails(order), ['Email', customer.email || 'No email']],
+    footer: ['Open the seller app to prepare this order.'],
+  });
+}
+
+function createEmail(order: Order, orderedAt: string, setContents: SetContents, wording: Wording): OrderEmail {
+  return {
+    subject: wording.subject,
+    body: createPlainText(order, orderedAt, setContents, wording),
+    htmlBody: createReceiptHtml(order, orderedAt, setContents, wording),
   };
 }
 
-function createPlainText(order: Order, orderedAt: string, setContents: SetContents): string {
-  const { number, customer, pricing } = order;
+function createPlainText(order: Order, orderedAt: string, setContents: SetContents, wording: Wording): string {
+  const { number, pricing } = order;
   return [
-    `新年快乐! Happy New Year, ${customer.name}!`,
+    `新年快乐! ${wording.greeting}`,
     '',
-    `Thank you, we got your order ${number} (${orderedAt}).`,
+    `${wording.label} ${number} (${orderedAt})`,
+    wording.message,
     '',
     ...pricing.lines.flatMap((line) => toLineText(line, setContents.get(line.productId))),
     '',
@@ -31,9 +61,9 @@ function createPlainText(order: Order, orderedAt: string, setContents: SetConten
       : []),
     `Total: ${toRinggit(pricing.total)}`,
     '',
-    ...toDetails(order).map(([label, value]) => `${label}: ${value}`),
+    ...wording.details.map(([label, value]) => `${label}: ${value}`),
     '',
-    'To change your order, please contact us.',
+    ...wording.footer,
   ].join('\n');
 }
 

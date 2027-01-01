@@ -1,15 +1,19 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { LastOrderDate } from './last-order-date';
+import { OrderAlertsSettings } from './order-alerts-settings';
 import { SellerStore } from './seller-store';
 
 @Component({
   selector: 'app-more-page',
-  imports: [LastOrderDate],
+  imports: [LastOrderDate, OrderAlertsSettings],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="screen">
       <h1>More</h1>
       <app-last-order-date class="card form" />
+      @if (store.orderAlerts()) {
+        <app-order-alerts-settings class="card form" />
+      }
       <section class="card form">
         <h2>Excel</h2>
         @if (store.excelUrl(); as url) {

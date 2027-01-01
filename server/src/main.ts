@@ -1,9 +1,9 @@
 import { Action, DEFAULT_CATALOG, LoginRequiredError, RequestHandler, UserError } from '../../projects/core/src';
 import { MailOrderNotifier } from './mail-order-notifier';
 import { PASSWORD_PROPERTY, ScriptSellerSessions } from './script-seller-sessions';
-import { ScriptSettingsStore } from './script-settings-store';
 import { Cell, replaceRows } from './sheet-helpers';
 import { SHEETS, SheetOrderStore, toProductRow } from './sheet-order-store';
+import { SheetSettingsStore } from './sheet-settings-store';
 import { TIME_ZONE } from './time-zone';
 
 const SPREADSHEET_PROPERTY = 'SPREADSHEET_ID';
@@ -63,12 +63,13 @@ function createHandler(): RequestHandler {
   if (!spreadsheetId) throw new Error('Run setup() first.');
 
   const excelUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=xlsx`;
-  const store = new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId));
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  const store = new SheetOrderStore(spreadsheet);
   return new RequestHandler(
     store,
     new ScriptSellerSessions(properties, excelUrl),
     new MailOrderNotifier(store),
-    new ScriptSettingsStore(properties),
+    new SheetSettingsStore(properties, spreadsheet),
     () => new Date(),
   );
 }

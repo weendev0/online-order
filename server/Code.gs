@@ -347,6 +347,16 @@ var OnlineOrder = (() => {
     return text2;
   }
 
+  // projects/core/src/order-alerts.ts
+  var MAX_ALERT_EMAILS = 5;
+  function validateOrderAlerts({ isOn, emails }) {
+    if (!Array.isArray(emails)) throw new UserError("Please enter the emails again.");
+    const cleanEmails = [...new Set(emails.map((email) => String(email).trim().toLowerCase()))];
+    if (!cleanEmails.every(isValidEmail)) throw new UserError("Please enter a valid email, such as name@example.com.");
+    if (cleanEmails.length > MAX_ALERT_EMAILS) throw new UserError(`You can add up to ${MAX_ALERT_EMAILS} emails.`);
+    return { isOn: isOn === true, emails: cleanEmails };
+  }
+
   // projects/core/src/pricing.ts
   var MAX_QUANTITY = 999;
   function calculateDiscount(lines, promotion) {
@@ -469,12 +479,14 @@ var OnlineOrder = (() => {
           return {
             orders: [...this.store.getOrders()].reverse(),
             excelUrl: this.sessions.excelUrl,
-            lastOrderDate: this.settings.getLastOrderDate()
+            lastOrderDate: this.settings.getLastOrderDate(),
+            orderAlerts: this.settings.getOrderAlerts()
           };
         },
         updateOrder: (input) => this.updateOrder(input),
         resendReceipt: (input) => this.resendReceipt(input),
-        setLastOrderDate: (input) => this.setLastOrderDate(input)
+        setLastOrderDate: (input) => this.setLastOrderDate(input),
+        setOrderAlerts: (input) => this.setOrderAlerts(input)
       });
     }
     handle(action, input) {
@@ -483,16 +495,23 @@ var OnlineOrder = (() => {
     }
     /** Emails after saving, so a slow or failed email never blocks or loses an order. */
     placeOrder(input) {
-      const order = this.saveNewOrder(input);
-      return { ...order, isEmailSent: order.customer.email !== "" && this.notifier.sendSummary(order) };
+      const { order, isNew } = this.saveNewOrder(input);
+      const isEmailSent = order.customer.email !== "" && this.notifier.sendSummary(order);
+      if (isNew) this.alertSellers(order);
+      return { ...order, isEmailSent };
     }
+    alertSellers(order) {
+      const { isOn, emails } = this.settings.getOrderAlerts();
+      if (isOn && emails.length > 0) this.notifier.alertSellers(order, emails);
+    }
+    /** Sending the same request again returns the order that is already saved. */
     saveNewOrder(input) {
       if (!/^[\da-f-]{36}$/.test(String(input.requestId))) throw new UserError("Please refresh the app and try again.");
       const customer = validateCustomer(input.customer);
       return this.store.runExclusively(() => {
         const orders = this.store.getOrders();
         const savedOrder = orders.find((order2) => order2.requestId === input.requestId);
-        if (savedOrder) return savedOrder;
+        if (savedOrder) return { order: savedOrder, isNew: false };
         if (!isOrderingOpen(this.settings.getLastOrderDate(), this.now())) {
           throw new UserError("Sorry, orders are now closed. Thank you so much for your support!");
         }
@@ -510,7 +529,7 @@ var OnlineOrder = (() => {
           isPaid: false
         };
         this.store.add(order);
-        return order;
+        return { order, isNew: true };
       });
     }
     updateOrder(input) {
@@ -543,6 +562,12 @@ var OnlineOrder = (() => {
       const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
       this.settings.setLastOrderDate(lastOrderDate);
       return { lastOrderDate };
+    }
+    setOrderAlerts(input) {
+      this.requireSeller(input.token);
+      const alerts = validateOrderAlerts(input.orderAlerts);
+      this.settings.setOrderAlerts(alerts);
+      return alerts;
     }
     logIn(password) {
       const token = this.sessions.logIn(String(password != null ? password : ""));
@@ -603,8 +628,8 @@ var OnlineOrder = (() => {
   var FONT = "font-family:'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif";
   var DASHED = "border-top:2px dashed #e3c98f";
   var TABLE = 'width="100%" cellpadding="0" cellspacing="0" role="presentation"';
-  function createReceiptHtml(order, orderedAt, setContents) {
-    const { number, customer, pricing } = order;
+  function createReceiptHtml(order, orderedAt, setContents, wording) {
+    const { number, pricing } = order;
     const table = { markup: TABLE };
     return html`<!doctype html>
     <html lang="en">
@@ -628,15 +653,15 @@ var OnlineOrder = (() => {
                     >
                       新年快乐
                     </div>
-                    <div style="padding-top:4px;font-size:16px">Happy New Year, ${customer.name}!</div>
+                    <div style="padding-top:4px;font-size:16px">${wording.greeting}</div>
                   </td>
                 </tr>
                 <tr>
                   <td align="center" style="padding:24px 24px 16px">
-                    <div style="font-size:14px;color:${SOFT_INK}">Order receipt</div>
+                    <div style="font-size:14px;color:${SOFT_INK}">${wording.label}</div>
                     <div style="font-size:28px;line-height:36px;font-weight:bold;color:${RED}">${number}</div>
                     <div style="font-size:14px;color:${SOFT_INK}">${orderedAt}</div>
-                    <div style="padding-top:12px;font-size:16px">Thank you, we got your order.</div>
+                    <div style="padding-top:12px;font-size:16px">${wording.message}</div>
                   </td>
                 </tr>
                 <tr>
@@ -668,7 +693,7 @@ var OnlineOrder = (() => {
                       <tr>
                         <td colspan="2" style="height:8px"></td>
                       </tr>
-                      ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
+                      ${wording.details.map(([label, value]) => toDetailRow(label, value))}
                     </table>
                   </td>
                 </tr>
@@ -681,8 +706,7 @@ var OnlineOrder = (() => {
                     <div style="font-size:20px;line-height:28px;font-weight:bold;letter-spacing:3px;color:${GOLD}">
                       恭喜发财 · 万事如意
                     </div>
-                    <div>Wishing you and your family a prosperous new year.</div>
-                    <div style="padding-top:8px">To change your order, please contact us.</div>
+                    ${wording.footer.map((line) => html`<div style="padding-top:8px">${line}</div>`)}
                   </td>
                 </tr>
               </table>
@@ -735,28 +759,50 @@ var OnlineOrder = (() => {
   }
 
   // server/src/order-email.ts
-  function createOrderEmail(order, orderedAt, setContents) {
-    return {
+  function createReceipt(order, orderedAt, setContents) {
+    return createEmail(order, orderedAt, setContents, {
       subject: `新年快乐! Your order receipt ${order.number}`,
-      body: createPlainText(order, orderedAt, setContents),
-      htmlBody: createReceiptHtml(order, orderedAt, setContents)
+      greeting: `Happy New Year, ${order.customer.name}!`,
+      label: "Order receipt",
+      message: "Thank you, we got your order.",
+      details: toDetails(order),
+      footer: ["Wishing you and your family a prosperous new year.", "To change your order, please contact us."]
+    });
+  }
+  function createOrderAlert(order, orderedAt, setContents) {
+    const { number, customer, pricing } = order;
+    return createEmail(order, orderedAt, setContents, {
+      subject: `New order ${number} from ${customer.name.replace(/\s+/g, " ")}, ${toRinggit(pricing.total)}`,
+      greeting: "You have a new order!",
+      label: "New order",
+      message: `From ${customer.name}`,
+      details: [...toDetails(order), ["Email", customer.email || "No email"]],
+      footer: ["Open the seller app to prepare this order."]
+    });
+  }
+  function createEmail(order, orderedAt, setContents, wording) {
+    return {
+      subject: wording.subject,
+      body: createPlainText(order, orderedAt, setContents, wording),
+      htmlBody: createReceiptHtml(order, orderedAt, setContents, wording)
     };
   }
-  function createPlainText(order, orderedAt, setContents) {
-    const { number, customer, pricing } = order;
+  function createPlainText(order, orderedAt, setContents, wording) {
+    const { number, pricing } = order;
     return [
-      `新年快乐! Happy New Year, ${customer.name}!`,
+      `新年快乐! ${wording.greeting}`,
       "",
-      `Thank you, we got your order ${number} (${orderedAt}).`,
+      `${wording.label} ${number} (${orderedAt})`,
+      wording.message,
       "",
       ...pricing.lines.flatMap((line) => toLineText(line, setContents.get(line.productId))),
       "",
       ...pricing.discount > 0 ? [`Subtotal: ${toRinggit(pricing.subtotal)}`, `Promo discount: -${toRinggit(pricing.discount)}`] : [],
       `Total: ${toRinggit(pricing.total)}`,
       "",
-      ...toDetails(order).map(([label, value]) => `${label}: ${value}`),
+      ...wording.details.map(([label, value]) => `${label}: ${value}`),
       "",
-      "To change your order, please contact us."
+      ...wording.footer
     ].join("\n");
   }
   function toLineText(line, contents = []) {
@@ -777,13 +823,20 @@ var OnlineOrder = (() => {
       __publicField(this, "store", store);
     }
     sendSummary(order) {
+      return this.send(order, createReceipt, [order.customer.email]);
+    }
+    alertSellers(order, emails) {
+      this.send(order, createOrderAlert, emails);
+    }
+    /** The order is already saved here, so a problem is only logged. */
+    send(order, createEmail2, recipients) {
       try {
         const orderedAt = Utilities.formatDate(new Date(order.createdAt), TIME_ZONE, "d MMM yyyy, h:mm a");
-        const email = createOrderEmail(order, orderedAt, findSetContents(this.store.getCatalog().products));
-        MailApp.sendEmail({ to: order.customer.email, name: SENDER_NAME, ...email });
+        const email = createEmail2(order, orderedAt, findSetContents(this.store.getCatalog().products));
+        MailApp.sendEmail({ to: recipients.join(","), name: SENDER_NAME, ...email });
         return true;
       } catch (error) {
-        console.error(`Could not email the summary of ${order.number}`, error);
+        console.error(`Could not send an email about ${order.number}`, error);
         return false;
       }
     }
@@ -820,21 +873,6 @@ var OnlineOrder = (() => {
     }
   };
 
-  // server/src/script-settings-store.ts
-  var LAST_ORDER_DATE_PROPERTY = "LAST_ORDER_DATE";
-  var ScriptSettingsStore = class {
-    constructor(properties) {
-      __publicField(this, "properties", properties);
-    }
-    getLastOrderDate() {
-      var _a;
-      return (_a = this.properties.getProperty(LAST_ORDER_DATE_PROPERTY)) != null ? _a : "";
-    }
-    setLastOrderDate(date) {
-      this.properties.setProperty(LAST_ORDER_DATE_PROPERTY, date);
-    }
-  };
-
   // server/src/sheet-helpers.ts
   function text(value) {
     return value === "" ? "" : `'${value}`;
@@ -847,6 +885,9 @@ var OnlineOrder = (() => {
     const oldRowCount = sheet.getLastRow() - 1;
     if (oldRowCount > 0) sheet.getRange(2, 1, oldRowCount, sheet.getLastColumn()).clearContent();
     if (rows.length > 0) sheet.getRange(2, 1, rows.length, rows[0].length).setValues(rows);
+  }
+  function isYes(value) {
+    return String(value != null ? value : "").trim().toLowerCase() === "yes";
   }
 
   // server/src/sheet-order-store.ts
@@ -881,7 +922,8 @@ var OnlineOrder = (() => {
       name: "Items",
       headers: ["ID (do not edit)", "Category", "Name", "Chinese name", "Description", "Unit", "Price", "Promo", "Photo"]
     },
-    promotion: { name: "Promotion", headers: ["Packs", "Price for the packs", "Repeat"] }
+    promotion: { name: "Promotion", headers: ["Packs", "Price for the packs", "Repeat"] },
+    alerts: { name: "Order alerts", headers: ["Email", "Send"] }
   };
   var LOCK_WAIT_MS = 2e4;
   var SheetOrderStore = class {
@@ -1051,9 +1093,43 @@ var OnlineOrder = (() => {
       imageUrl: String(imageUrl)
     };
   }
-  function isYes(value) {
-    return String(value != null ? value : "").trim().toLowerCase() === "yes";
-  }
+
+  // server/src/sheet-settings-store.ts
+  var LAST_ORDER_DATE_PROPERTY = "LAST_ORDER_DATE";
+  var SheetSettingsStore = class {
+    constructor(properties, spreadsheet) {
+      __publicField(this, "properties", properties);
+      __publicField(this, "spreadsheet", spreadsheet);
+    }
+    getLastOrderDate() {
+      var _a;
+      return (_a = this.properties.getProperty(LAST_ORDER_DATE_PROPERTY)) != null ? _a : "";
+    }
+    setLastOrderDate(date) {
+      this.properties.setProperty(LAST_ORDER_DATE_PROPERTY, date);
+    }
+    /** Alerts are off when the sheet is missing, so they can never stop an order. */
+    getOrderAlerts() {
+      var _a;
+      const sheet = this.alertsSheet();
+      const rows = sheet ? readRows(sheet) : [];
+      return {
+        isOn: isYes((_a = rows[0]) == null ? void 0 : _a[1]),
+        emails: rows.map(([email]) => String(email).trim()).filter((email) => email !== "")
+      };
+    }
+    /** The first row also says whether the alerts are on. */
+    setOrderAlerts({ isOn, emails }) {
+      var _a;
+      const sheet = (_a = this.alertsSheet()) != null ? _a : this.spreadsheet.insertSheet(SHEETS.alerts.name);
+      sheet.getRange(1, 1, 1, SHEETS.alerts.headers.length).setValues([[...SHEETS.alerts.headers]]);
+      const [firstEmail = "", ...otherEmails] = emails;
+      replaceRows(sheet, [[text(firstEmail), isOn ? "Yes" : "No"], ...otherEmails.map((email) => [text(email), ""])]);
+    }
+    alertsSheet() {
+      return this.spreadsheet.getSheetByName(SHEETS.alerts.name);
+    }
+  };
 
   // server/src/main.ts
   var SPREADSHEET_PROPERTY = "SPREADSHEET_ID";
@@ -1098,12 +1174,13 @@ var OnlineOrder = (() => {
     const spreadsheetId = properties.getProperty(SPREADSHEET_PROPERTY);
     if (!spreadsheetId) throw new Error("Run setup() first.");
     const excelUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=xlsx`;
-    const store = new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId));
+    const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    const store = new SheetOrderStore(spreadsheet);
     return new RequestHandler(
       store,
       new ScriptSellerSessions(properties, excelUrl),
       new MailOrderNotifier(store),
-      new ScriptSettingsStore(properties),
+      new SheetSettingsStore(properties, spreadsheet),
       () => /* @__PURE__ */ new Date()
     );
   }

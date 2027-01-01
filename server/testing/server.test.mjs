@@ -104,6 +104,86 @@ describe('order service', () => {
     expect(htmlBody).not.toContain('<a ');
   });
 
+  describe('alerting the sellers about a new order', () => {
+    const setAlerts = (orderAlerts, token = logIn()) => server.call('setOrderAlerts', { token, orderAlerts });
+    const addSellers = (...emails) => setAlerts({ isOn: true, emails });
+
+    it('sends one separate email with the details to everyone on the list', () => {
+      addSellers('a@example.com', ' B@example.com ', 'b@example.com');
+      const notes = '<b>Call me</b>';
+      server.call('placeOrder', order({ customer: { ...customer, notes } }));
+
+      expect(server.emails.map(({ to }) => to)).toEqual(['mei@example.com', 'a@example.com,b@example.com']);
+      const { subject, body, htmlBody } = server.emails[1];
+      expect(subject).toBe('New order CNY-0001 from Mei, RM58.00');
+      for (const text of ['Set B', 'Almond crisp cookies', '0123456789', 'mei@example.com', 'RM58.00']) {
+        expect(body).toContain(text);
+        expect(htmlBody).toContain(text);
+      }
+      expect(htmlBody).toContain('&lt;b&gt;Call me&lt;/b&gt;');
+    });
+
+    it('sends nothing for the same order again, an edit or a resent receipt', () => {
+      addSellers('a@example.com');
+      const sent = order();
+      server.call('placeOrder', sent);
+      server.call('placeOrder', sent);
+      const token = logIn();
+      const { customer: details, items } = sent;
+      server.call('updateOrder', {
+        token,
+        number: 'CNY-0001',
+        customer: details,
+        items,
+        status: 'Ready',
+        isPaid: true,
+      });
+      server.call('resendReceipt', { token, number: 'CNY-0001' });
+      expect(server.emails.filter(({ to }) => to === 'a@example.com')).toHaveLength(1);
+    });
+
+    it('also alerts when the customer gave no email', () => {
+      addSellers('a@example.com');
+      server.call('placeOrder', order({ customer: { ...customer, email: '' } }));
+      expect(server.emails.map(({ to }) => to)).toEqual(['a@example.com']);
+    });
+
+    it('is off at first and remembers the choice and the emails', () => {
+      const load = () => server.call('getSellerData', { token: logIn() }).result.orderAlerts;
+      expect(load()).toEqual({ isOn: false, emails: [] });
+      for (const alerts of [
+        { isOn: true, emails: ['a@example.com', 'b@example.com'] },
+        { isOn: false, emails: ['b@example.com'] },
+        { isOn: true, emails: [] },
+      ]) {
+        expect(setAlerts(alerts).result).toEqual(alerts);
+        expect(load()).toEqual(alerts);
+      }
+    });
+
+    it('sends nothing while it is off', () => {
+      setAlerts({ isOn: false, emails: ['a@example.com'] });
+      server.call('placeOrder', order());
+      expect(server.emails).toHaveLength(1);
+    });
+
+    it.each([
+      ['a wrong email', ['abc']],
+      ['two emails in one', ['a@example.com,b@example.com']],
+      ['too many emails', ['1', '2', '3', '4', '5', '6'].map((name) => `${name}@example.com`)],
+      ['no list', undefined],
+    ])('refuses %s', (_, emails) => expect(setAlerts({ isOn: true, emails }).error).toBeTruthy());
+
+    it('can only be changed by the seller', () => {
+      expect(setAlerts({ isOn: true, emails: ['a@example.com'] }, '').loginRequired).toBe(true);
+    });
+
+    it('never stops an order, even when the list is missing', () => {
+      server.sheets.delete('Order alerts');
+      expect(server.call('placeOrder', order()).result).toMatchObject({ number: 'CNY-0001', isEmailSent: true });
+    });
+  });
+
   describe('resending a receipt', () => {
     const resend = (number, token = logIn()) => server.call('resendReceipt', { token, number });
 

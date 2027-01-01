@@ -11,7 +11,7 @@ import {
   lineSubtotal,
   summariseOrders,
 } from '../../projects/core/src';
-import { Cell, readRows, replaceRows, text } from './sheet-helpers';
+import { Cell, isYes, readRows, replaceRows, text } from './sheet-helpers';
 
 export const SHEETS = {
   orders: {
@@ -45,6 +45,7 @@ export const SHEETS = {
     headers: ['ID (do not edit)', 'Category', 'Name', 'Chinese name', 'Description', 'Unit', 'Price', 'Promo', 'Photo'],
   },
   promotion: { name: 'Promotion', headers: ['Packs', 'Price for the packs', 'Repeat'] },
+  alerts: { name: 'Order alerts', headers: ['Email', 'Send'] },
 } as const;
 
 const LOCK_WAIT_MS = 20_000;
@@ -234,12 +235,4 @@ function toProduct(row: Cell[]): Product {
     isPromoEligible: isYes(promo),
     imageUrl: String(imageUrl),
   };
-}
-
-function isYes(value: Cell | undefined): boolean {
-  return (
-    String(value ?? '')
-      .trim()
-      .toLowerCase() === 'yes'
-  );
 }

@@ -14,9 +14,26 @@ const FONT = "font-family:'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei'
 const DASHED = 'border-top:2px dashed #e3c98f';
 const TABLE = 'width="100%" cellpadding="0" cellspacing="0" role="presentation"';
 
+type Detail = readonly [label: string, value: string];
+
+/** The words that differ between the customer's receipt and the seller's alert. */
+export interface ReceiptWording {
+  readonly greeting: string;
+  readonly label: string;
+  readonly message: string;
+  /** Shown below the total. */
+  readonly details: readonly Detail[];
+  readonly footer: readonly string[];
+}
+
 /** A red and gold New Year receipt. Lanterns and packets are written as codes because MailApp can garble emoji. */
-export function createReceiptHtml(order: Order, orderedAt: string, setContents: SetContents): string {
-  const { number, customer, pricing } = order;
+export function createReceiptHtml(
+  order: Order,
+  orderedAt: string,
+  setContents: SetContents,
+  wording: ReceiptWording,
+): string {
+  const { number, pricing } = order;
   const table = { markup: TABLE };
 
   return html`<!doctype html>
@@ -41,15 +58,15 @@ export function createReceiptHtml(order: Order, orderedAt: string, setContents: 
                     >
                       新年快乐
                     </div>
-                    <div style="padding-top:4px;font-size:16px">Happy New Year, ${customer.name}!</div>
+                    <div style="padding-top:4px;font-size:16px">${wording.greeting}</div>
                   </td>
                 </tr>
                 <tr>
                   <td align="center" style="padding:24px 24px 16px">
-                    <div style="font-size:14px;color:${SOFT_INK}">Order receipt</div>
+                    <div style="font-size:14px;color:${SOFT_INK}">${wording.label}</div>
                     <div style="font-size:28px;line-height:36px;font-weight:bold;color:${RED}">${number}</div>
                     <div style="font-size:14px;color:${SOFT_INK}">${orderedAt}</div>
-                    <div style="padding-top:12px;font-size:16px">Thank you, we got your order.</div>
+                    <div style="padding-top:12px;font-size:16px">${wording.message}</div>
                   </td>
                 </tr>
                 <tr>
@@ -81,7 +98,7 @@ export function createReceiptHtml(order: Order, orderedAt: string, setContents: 
                       <tr>
                         <td colspan="2" style="height:8px"></td>
                       </tr>
-                      ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
+                      ${wording.details.map(([label, value]) => toDetailRow(label, value))}
                     </table>
                   </td>
                 </tr>
@@ -94,8 +111,7 @@ export function createReceiptHtml(order: Order, orderedAt: string, setContents: 
                     <div style="font-size:20px;line-height:28px;font-weight:bold;letter-spacing:3px;color:${GOLD}">
                       恭喜发财 · 万事如意
                     </div>
-                    <div>Wishing you and your family a prosperous new year.</div>
-                    <div style="padding-top:8px">To change your order, please contact us.</div>
+                    ${wording.footer.map((line) => html`<div style="padding-top:8px">${line}</div>`)}
                   </td>
                 </tr>
               </table>
@@ -140,9 +156,9 @@ function toDetailRow(label: string, value: string): Html {
   </tr>`;
 }
 
-/** The labels and values below the total. Also used by the plain text version. */
-export function toDetails({ customer, isPaid }: Order): [label: string, value: string][] {
-  const details: [string, string][] = [
+/** What the customer entered, and whether it is paid. */
+export function toDetails({ customer, isPaid }: Order): Detail[] {
+  const details: Detail[] = [
     ['Name', customer.name],
     ['Phone', customer.phone],
     ['Method', customer.fulfilment],

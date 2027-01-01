@@ -1,5 +1,6 @@
 import { Catalog } from './catalog';
 import { Order } from './order';
+import { OrderAlerts } from './order-alerts';
 
 /** What the order rules need from the outside. Google Sheets and the demo each provide their own. */
 export interface OrderStore {
@@ -14,12 +15,16 @@ export interface OrderStore {
 export interface OrderNotifier {
   /** Sends the customer a summary. Returns false when it could not be sent; the order itself is already saved. */
   sendSummary(order: Order): boolean;
+  /** Tells the sellers about a new order. A problem here must never reach the customer. */
+  alertSellers(order: Order, emails: readonly string[]): void;
 }
 
 export interface SettingsStore {
   /** Such as 2027-02-05. Empty when there is no last date. */
   getLastOrderDate(): string;
   setLastOrderDate(date: string): void;
+  getOrderAlerts(): OrderAlerts;
+  setOrderAlerts(alerts: OrderAlerts): void;
 }
 
 export interface SellerSessions {

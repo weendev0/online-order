@@ -4,6 +4,7 @@ import {
   Input,
   LoginRequiredError,
   Order,
+  OrderAlerts,
   Product,
   Result,
   UpdateOrderInput,
@@ -25,6 +26,8 @@ export class SellerStore {
   readonly products = signal<readonly Product[]>([]);
   readonly excelUrl = signal('');
   readonly lastOrderDate = signal('');
+  /** Null until loaded, or when the server is older than this app. */
+  readonly orderAlerts = signal<OrderAlerts | null>(null);
   readonly error = signal('');
   readonly isBusy = signal(false);
   readonly summary = computed(() => summariseOrders(this.orders() ?? []));
@@ -84,6 +87,12 @@ export class SellerStore {
     });
   }
 
+  async setOrderAlerts(orderAlerts: OrderAlerts): Promise<boolean> {
+    return this.run(async () =>
+      this.orderAlerts.set(await this.sendAsSeller('setOrderAlerts', { token: this.token(), orderAlerts })),
+    );
+  }
+
   private async fetchProducts(): Promise<void> {
     this.products.set((await this.backend.send('getCatalog', {})).products);
   }
@@ -91,9 +100,12 @@ export class SellerStore {
   private async fetchOrders(): Promise<void> {
     // Products only add what is inside each set, so the orders never wait for them or fail with them.
     this.fetchProducts().catch((error: unknown) => console.error('Could not load the products', error));
-    const { orders, excelUrl, lastOrderDate } = await this.sendAsSeller('getSellerData', { token: this.token() });
+    const { orders, excelUrl, lastOrderDate, orderAlerts } = await this.sendAsSeller('getSellerData', {
+      token: this.token(),
+    });
     this.orders.set(orders);
     this.excelUrl.set(excelUrl);
+    this.orderAlerts.set(orderAlerts ?? null);
     this.lastOrderDate.set(lastOrderDate);
   }
 

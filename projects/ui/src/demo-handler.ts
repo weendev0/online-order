@@ -1,6 +1,7 @@
 import {
   DEFAULT_CATALOG,
   Order,
+  OrderAlerts,
   OrderNotifier,
   OrderStore,
   RequestHandler,
@@ -12,6 +13,7 @@ import { readSavedValue, saveValue } from './saved-value';
 
 const ORDERS_KEY = 'online-order-demo-orders';
 const LAST_ORDER_DATE_KEY = 'online-order-demo-last-order-date';
+const ORDER_ALERTS_KEY = 'online-order-demo-order-alerts';
 const DEMO_PASSWORD = 'demo';
 const DEMO_TOKEN = 'demo-token';
 
@@ -65,6 +67,10 @@ class DemoOrderNotifier implements OrderNotifier {
   sendSummary(): boolean {
     return false; // The demo never sends anything.
   }
+
+  alertSellers(): void {
+    // The demo never sends anything.
+  }
 }
 
 class DemoSettingsStore implements SettingsStore {
@@ -74,6 +80,14 @@ class DemoSettingsStore implements SettingsStore {
 
   setLastOrderDate(date: string): void {
     saveValue(LAST_ORDER_DATE_KEY, date);
+  }
+
+  getOrderAlerts(): OrderAlerts {
+    return readSavedValue<OrderAlerts>(ORDER_ALERTS_KEY, { isOn: false, emails: [] });
+  }
+
+  setOrderAlerts(alerts: OrderAlerts): void {
+    saveValue(ORDER_ALERTS_KEY, alerts);
   }
 }
 
