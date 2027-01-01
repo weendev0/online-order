@@ -1,20 +1,22 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
 import { CustomerDetails, OrderPricing, lineSubtotal } from '@core';
-import { RinggitPipe } from '@ui';
+import { RinggitPipe, SetContentsList } from '@ui';
+import { OrderDraft } from './order-draft';
 
 /** Read-only items, total and customer details. Used before and after confirming. */
 @Component({
   selector: 'app-order-details',
-  imports: [RinggitPipe],
+  imports: [RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <ul>
       @for (line of pricing().lines; track line.productId) {
         <li>
-          <span
-            >{{ line.productName
-            }}<small class="muted number">{{ line.quantity }} × {{ line.unitPrice | ringgit }}</small></span
-          >
+          <div>
+            {{ line.productName }}
+            <small class="muted number">{{ line.quantity }} × {{ line.unitPrice | ringgit }}</small>
+            <ui-set-contents-list [contents]="setContents().get(line.productId)" [unit]="line.unit" />
+          </div>
           <span class="number">{{ lineSubtotal(line) | ringgit }}</span>
         </li>
       }
@@ -92,5 +94,6 @@ import { RinggitPipe } from '@ui';
 export class OrderDetails {
   readonly pricing = input.required<OrderPricing>();
   readonly customer = input<CustomerDetails>();
+  protected readonly setContents = inject(OrderDraft).setContents;
   protected readonly lineSubtotal = lineSubtotal;
 }

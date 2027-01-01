@@ -1,12 +1,16 @@
+import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
-import { ORDER_STATUSES, Order, OrderStatus, matchesSearch } from '@core';
-import { RinggitPipe } from '@ui';
+import { ORDER_STATUSES, Order, OrderStatus, groupByEmail, matchesSearch } from '@core';
+import { RinggitPipe, readSavedValue, saveValue } from '@ui';
+import { EmailGroupCard } from './email-group-card';
 import { OrderCard } from './order-card';
 import { SellerStore } from './seller-store';
 
+const GROUPED_KEY = 'online-order-grouped-by-email';
+
 @Component({
   selector: 'app-orders-page',
-  imports: [OrderCard, RinggitPipe],
+  imports: [EmailGroupCard, NgTemplateOutlet, OrderCard, RinggitPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="screen">
@@ -46,18 +50,41 @@ import { SellerStore } from './seller-store';
           (input)="searchText.set(search.value)"
       /></label>
 
-      @for (order of visibleOrders(); track order.number) {
-        <app-order-card
-          class="card"
-          [order]="order"
-          [disabled]="store.isBusy()"
-          (statusChange)="store.update(order, { status: $event })"
-          (paidChange)="store.update(order, { isPaid: $event })"
-          (edit)="edit.emit(order)"
+      <label class="group-switch">
+        <input
+          #grouping
+          type="checkbox"
+          [checked]="isGroupedByEmail()"
+          (change)="setGroupedByEmail(grouping.checked)"
         />
-      } @empty {
+        Group by email
+      </label>
+
+      @if (visibleOrders().length === 0) {
         <p>{{ emptyMessage() }}</p>
+      } @else if (isGroupedByEmail()) {
+        @for (group of emailGroups(); track group.email) {
+          <app-email-group-card [group]="group" [startsOpen]="emailGroups().length === 1">
+            <ng-container [ngTemplateOutlet]="orderList" [ngTemplateOutletContext]="{ $implicit: group.orders }" />
+          </app-email-group-card>
+        }
+      } @else {
+        <ng-container [ngTemplateOutlet]="orderList" [ngTemplateOutletContext]="{ $implicit: visibleOrders() }" />
       }
+
+      <ng-template #orderList let-orders>
+        @for (order of orders; track order.number) {
+          <app-order-card
+            class="card"
+            [order]="order"
+            [setContents]="store.setContents()"
+            [disabled]="store.isBusy()"
+            (statusChange)="store.update(order, { status: $event })"
+            (paidChange)="store.update(order, { isPaid: $event })"
+            (edit)="edit.emit(order)"
+          />
+        }
+      </ng-template>
     </div>
   `,
   styles: `
@@ -98,6 +125,19 @@ import { SellerStore } from './seller-store';
       background: var(--color-gold);
       transition: width 0.5s;
     }
+    .group-switch {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 44px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .group-switch input {
+      width: 24px;
+      height: 24px;
+      accent-color: var(--color-accent);
+    }
     .statuses {
       display: flex;
       gap: 8px;
@@ -134,6 +174,7 @@ export class OrdersPage {
   protected readonly store = inject(SellerStore);
   protected readonly searchText = signal('');
   protected readonly selectedStatus = signal<OrderStatus>('New');
+  protected readonly isGroupedByEmail = signal(readSavedValue(GROUPED_KEY, false));
 
   protected readonly paidAmount = computed(() => this.store.summary().totalSales - this.store.summary().unpaidAmount);
   protected readonly paidPercent = computed(() => {
@@ -154,10 +195,17 @@ export class OrdersPage {
       text ? matchesSearch(order, text) : order.status === this.selectedStatus(),
     );
   });
+  protected readonly emailGroups = computed(() => groupByEmail(this.visibleOrders()));
   protected readonly emptyMessage = computed(() => {
     if (!this.store.orders()) return this.store.isBusy() ? 'Loading orders…' : 'Orders are not loaded yet.';
     return this.searchText().trim()
       ? 'No orders match your search.'
       : `No ${this.selectedStatus().toLowerCase()} orders.`;
   });
+
+  /** Remembers the choice for the next visit. */
+  protected setGroupedByEmail(isGrouped: boolean): void {
+    this.isGroupedByEmail.set(isGrouped);
+    saveValue(GROUPED_KEY, isGrouped);
+  }
 }

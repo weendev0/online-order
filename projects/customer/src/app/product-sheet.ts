@@ -9,14 +9,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { Product } from '@core';
-import { QuantityStepper, RinggitPipe } from '@ui';
+import { QuantityStepper, RinggitPipe, SetContentsList } from '@ui';
 import { OrderDraft } from './order-draft';
 import { PromoMeter } from './promo-meter';
 
 /** Slides up with a large photo and the details of one product. */
 @Component({
   selector: 'app-product-sheet',
-  imports: [PromoMeter, QuantityStepper, RinggitPipe],
+  imports: [PromoMeter, QuantityStepper, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #dialog aria-labelledby="sheet-title" (close)="closed.emit()" (click)="closeOnBackdrop($event)">
@@ -30,7 +30,9 @@ import { PromoMeter } from './promo-meter';
           @if (product().chineseName) {
             <p class="muted" lang="zh">{{ product().chineseName }}</p>
           }
-          @if (product().description) {
+          @if (draft.setContents().get(product().id); as contents) {
+            <ui-set-contents-list [contents]="contents" [unit]="product().unit" />
+          } @else if (product().description) {
             <p>{{ product().description }}</p>
           }
           @if (product().isPromoEligible) {

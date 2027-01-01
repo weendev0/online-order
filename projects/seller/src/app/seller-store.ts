@@ -1,5 +1,15 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Action, Input, LoginRequiredError, Order, Product, Result, UpdateOrderInput, summariseOrders } from '@core';
+import {
+  Action,
+  Input,
+  LoginRequiredError,
+  Order,
+  Product,
+  Result,
+  UpdateOrderInput,
+  findSetContents,
+  summariseOrders,
+} from '@core';
 import { Backend, readSavedValue, saveValue, toMessage } from '@ui';
 
 const TOKEN_KEY = 'online-order-seller-token';
@@ -18,6 +28,8 @@ export class SellerStore {
   readonly error = signal('');
   readonly isBusy = signal(false);
   readonly summary = computed(() => summariseOrders(this.orders() ?? []));
+
+  readonly setContents = computed(() => findSetContents(this.products()));
 
   /** Returns false when the password is wrong or the service cannot be reached. */
   async logIn(password: string): Promise<boolean> {
@@ -40,7 +52,7 @@ export class SellerStore {
   }
 
   async loadProducts(): Promise<void> {
-    await this.run(async () => this.products.set((await this.backend.send('getCatalog', {})).products));
+    await this.run(() => this.fetchProducts());
   }
 
   async update(order: Order, change: Partial<Omit<UpdateOrderInput, 'number'>>): Promise<boolean> {
@@ -68,7 +80,13 @@ export class SellerStore {
     });
   }
 
+  private async fetchProducts(): Promise<void> {
+    this.products.set((await this.backend.send('getCatalog', {})).products);
+  }
+
   private async fetchOrders(): Promise<void> {
+    // Products only add what is inside each set, so the orders never wait for them or fail with them.
+    this.fetchProducts().catch((error: unknown) => console.error('Could not load the products', error));
     const { orders, excelUrl, lastOrderDate } = await this.sendAsSeller('getSellerData', { token: this.token() });
     this.orders.set(orders);
     this.excelUrl.set(excelUrl);

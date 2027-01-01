@@ -1,13 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
-import { ORDER_STATUSES, Order, OrderStatus } from '@core';
-import { RinggitPipe } from '@ui';
+import { ORDER_STATUSES, Order, OrderStatus, SetContents } from '@core';
+import { RinggitPipe, SetContentsList } from '@ui';
 import { NEXT_STEPS } from './order-steps';
 
 /** Tap to open the details. The main button moves the order to its next step. */
 @Component({
   selector: 'app-order-card',
-  imports: [DatePipe, RinggitPipe],
+  imports: [DatePipe, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" class="heading" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
@@ -28,6 +28,7 @@ import { NEXT_STEPS } from './order-steps';
           @for (line of order().pricing.lines; track line.productId) {
             <li>
               <b class="number">{{ line.quantity }} ×</b> {{ line.productName }}
+              <ui-set-contents-list [contents]="setContents().get(line.productId)" [unit]="line.unit" />
             </li>
           }
         </ul>
@@ -166,6 +167,7 @@ import { NEXT_STEPS } from './order-steps';
 })
 export class OrderCard {
   readonly order = input.required<Order>();
+  readonly setContents = input.required<SetContents>();
   readonly disabled = input(false);
   readonly statusChange = output<OrderStatus>();
   readonly paidChange = output<boolean>();

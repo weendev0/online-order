@@ -1,11 +1,11 @@
 import { ChangeDetectionStrategy, Component, inject, output } from '@angular/core';
 import { ReactiveFormsModule } from '@angular/forms';
-import { QuantityStepper, RinggitPipe } from '@ui';
+import { QuantityStepper, RinggitPipe, SetContentsList } from '@ui';
 import { OrderDraft } from './order-draft';
 
 @Component({
   selector: 'app-my-order-page',
-  imports: [QuantityStepper, ReactiveFormsModule, RinggitPipe],
+  imports: [QuantityStepper, ReactiveFormsModule, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="screen">
@@ -18,6 +18,7 @@ import { OrderDraft } from './order-draft';
                 <div>
                   <h3>{{ line.productName }}</h3>
                   <p class="muted number">{{ line.unitPrice | ringgit }} / {{ line.unit }}</p>
+                  <ui-set-contents-list [contents]="draft.setContents().get(line.productId)" [unit]="line.unit" />
                   <button
                     type="button"
                     (click)="draft.setQuantity(line.productId, 0)"

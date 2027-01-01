@@ -11,6 +11,7 @@ import {
   MAX_TEXT_LENGTH,
   OrderItem,
   Shop,
+  findSetContents,
   isOrderingOpen,
   isValidEmail,
   isValidPhone,
@@ -31,6 +32,7 @@ export class OrderDraft {
   /** Starts with the copy from the last visit, so the app opens at once. */
   readonly catalog = signal<Shop | null>(readSavedValue<Shop | null>(CATALOG_KEY, null));
   readonly catalogError = signal('');
+  readonly setContents = computed(() => findSetContents(this.catalog()?.products ?? []));
   /** The copy from an earlier app version has no date yet. */
   readonly lastOrderDate = computed(() => this.catalog()?.lastOrderDate ?? '');
   readonly isClosed = computed(() => !isOrderingOpen(this.lastOrderDate(), new Date()));
