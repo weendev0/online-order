@@ -1,0 +1,94 @@
+import { DEFAULT_CATALOG, Order, OrderStore, RequestHandler, SellerSessions, priceItems } from '@core';
+import { readSavedValue, saveValue } from './saved-value';
+
+const ORDERS_KEY = 'online-order-demo-orders';
+const DEMO_PASSWORD = 'demo';
+const DEMO_TOKEN = 'demo-token';
+
+/** Runs the real order rules inside the browser, so the apps can be tried before Google Sheets is set up. */
+class DemoOrderStore implements OrderStore {
+  private orders = readSavedValue<Order[]>(ORDERS_KEY, createSampleOrders());
+
+  getCatalog() {
+    return DEFAULT_CATALOG;
+  }
+
+  getOrders(): readonly Order[] {
+    return this.orders;
+  }
+
+  add(order: Order): void {
+    this.save([...this.orders, order]);
+  }
+
+  update(order: Order): void {
+    this.save(this.orders.map((saved) => (saved.number === order.number ? order : saved)));
+  }
+
+  runExclusively<T>(work: () => T): T {
+    return work();
+  }
+
+  private save(orders: Order[]): void {
+    this.orders = orders;
+    saveValue(ORDERS_KEY, orders);
+  }
+}
+
+class DemoSellerSessions implements SellerSessions {
+  readonly excelUrl = '';
+
+  logIn(password: string): string | null {
+    return password === DEMO_PASSWORD ? DEMO_TOKEN : null;
+  }
+
+  isValid(token: string): boolean {
+    return token === DEMO_TOKEN;
+  }
+
+  logOut(): void {
+    // Nothing to forget: the demo has one fixed token.
+  }
+}
+
+function createSampleOrders(): Order[] {
+  const sample = (index: number, name: string, items: Parameters<typeof priceItems>[0], isPaid: boolean): Order => ({
+    number: `CNY-000${index}`,
+    requestId: `sample-${index}`,
+    createdAt: new Date(Date.now() - (4 - index) * 3_600_000).toISOString(),
+    customer: {
+      name: `${name} (sample)`,
+      phone: `012-000 000${index}`,
+      fulfilment: index === 2 ? 'Delivery' : 'Pickup',
+      address: '',
+      notes: '',
+    },
+    pricing: priceItems(items, DEFAULT_CATALOG),
+    status: 'New',
+    isPaid,
+  });
+
+  return [
+    sample(1, 'Mei Ling', [{ productId: 'set-a', quantity: 2 }], true),
+    sample(
+      2,
+      'Jason',
+      [
+        { productId: 'premium-pork-500', quantity: 2 },
+        { productId: 'mala-pork-450', quantity: 1 },
+      ],
+      false,
+    ),
+    sample(
+      3,
+      'Aunty Lan',
+      [
+        { productId: 'pineapple-tart-ball', quantity: 3 },
+        { productId: 'almond-crisp', quantity: 1 },
+      ],
+      false,
+    ),
+  ];
+}
+
+export const demoHandler = new RequestHandler(new DemoOrderStore(), new DemoSellerSessions(), () => new Date());

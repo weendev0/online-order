@@ -1,0 +1,37 @@
+{
+  "name": "online-order",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve customer",
+    "start:seller": "ng serve seller --port 4201",
+    "build": "npm run build:server && ng build customer && ng build seller --base-href /seller/",
+    "build:pages": "ng build customer --base-href /online-order/ && ng build seller --base-href /online-order/seller/",
+    "build:server": "node tools/build-server.mjs",
+    "test": "npm run typecheck:server && npm run build:server && vitest run server/testing",
+    "typecheck:server": "tsc -p server/tsconfig.json"
+  },
+  "private": true,
+  "packageManager": "npm@10.9.9",
+  "dependencies": {
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/forms": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
+    "@angular/service-worker": "^21.2.28",
+    "@fontsource-variable/rubik": "^6.0.1",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "^21.2.34",
+    "@angular/cli": "^21.2.34",
+    "@angular/compiler-cli": "^21.2.0",
+    "@types/google-apps-script": "^2.0.19",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2",
+    "vitest": "^4.0.8"
+  }
+}

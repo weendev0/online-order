@@ -1,0 +1,100 @@
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Action, Input, LoginRequiredError, Order, Product, Result, UpdateOrderInput, summariseOrders } from '@core';
+import { Backend, readSavedValue, saveValue, toMessage } from '@ui';
+
+const TOKEN_KEY = 'online-order-seller-token';
+
+/** The seller's login, orders and totals. */
+@Injectable({ providedIn: 'root' })
+export class SellerStore {
+  private readonly backend = inject(Backend);
+  private readonly token = signal(readSavedValue(TOKEN_KEY, ''));
+
+  readonly isLoggedIn = computed(() => this.token() !== '');
+  readonly orders = signal<readonly Order[] | null>(null);
+  readonly products = signal<readonly Product[]>([]);
+  readonly excelUrl = signal('');
+  readonly error = signal('');
+  readonly isBusy = signal(false);
+  readonly summary = computed(() => summariseOrders(this.orders() ?? []));
+
+  /** Returns false when the password is wrong or the service cannot be reached. */
+  async logIn(password: string): Promise<boolean> {
+    return this.run(async () => {
+      const { token } = await this.backend.send('logIn', { password });
+      this.saveToken(token);
+      await this.fetchOrders();
+    });
+  }
+
+  async logOut(): Promise<void> {
+    const token = this.token();
+    this.forgetSeller();
+    await this.run(() => this.backend.send('logOut', { token }));
+  }
+
+  async load(): Promise<void> {
+    if (!this.isLoggedIn() || this.isBusy()) return;
+    await this.run(() => this.fetchOrders());
+  }
+
+  async loadProducts(): Promise<void> {
+    await this.run(async () => this.products.set((await this.backend.send('getCatalog', {})).products));
+  }
+
+  async update(order: Order, change: Partial<Omit<UpdateOrderInput, 'number'>>): Promise<boolean> {
+    return this.run(async () => {
+      const updatedOrder = await this.sendAsSeller('updateOrder', {
+        token: this.token(),
+        number: order.number,
+        customer: order.customer,
+        items: order.pricing.lines.map(({ productId, quantity }) => ({ productId, quantity })),
+        status: order.status,
+        isPaid: order.isPaid,
+        ...change,
+      });
+      this.orders.update(
+        (orders) => orders?.map((saved) => (saved.number === updatedOrder.number ? updatedOrder : saved)) ?? null,
+      );
+    });
+  }
+
+  private async fetchOrders(): Promise<void> {
+    const { orders, excelUrl } = await this.sendAsSeller('getSellerData', { token: this.token() });
+    this.orders.set(orders);
+    this.excelUrl.set(excelUrl);
+  }
+
+  private async sendAsSeller<A extends Action>(action: A, input: Input<A>): Promise<Result<A>> {
+    try {
+      return await this.backend.send(action, input);
+    } catch (error) {
+      if (error instanceof LoginRequiredError) this.forgetSeller();
+      throw error;
+    }
+  }
+
+  private async run(work: () => Promise<unknown>): Promise<boolean> {
+    this.error.set('');
+    this.isBusy.set(true);
+    try {
+      await work();
+      return true;
+    } catch (error) {
+      this.error.set(toMessage(error));
+      return false;
+    } finally {
+      this.isBusy.set(false);
+    }
+  }
+
+  private forgetSeller(): void {
+    this.saveToken('');
+    this.orders.set(null);
+  }
+
+  private saveToken(token: string): void {
+    this.token.set(token);
+    saveValue(TOKEN_KEY, token);
+  }
+}
