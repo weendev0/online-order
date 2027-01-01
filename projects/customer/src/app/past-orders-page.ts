@@ -1,12 +1,13 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
+import { AllOrdersSummary } from './all-orders-summary';
 import { OrderDetails } from './order-details';
 import { PastOrders } from './past-orders';
 import { RedPacket } from './red-packet';
 
 @Component({
   selector: 'app-past-orders-page',
-  imports: [DatePipe, OrderDetails, RedPacket],
+  imports: [AllOrdersSummary, DatePipe, OrderDetails, RedPacket],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="screen">
@@ -20,6 +21,9 @@ import { RedPacket } from './red-packet';
           <h1>Past orders</h1>
         }
       </header>
+      @if (pastOrders.orders().length > 1) {
+        <app-all-orders-summary class="card" [orders]="pastOrders.orders()" />
+      }
       @for (order of pastOrders.orders(); track order.number) {
         <section class="card">
           <h2>{{ order.number }}</h2>
@@ -30,7 +34,7 @@ import { RedPacket } from './red-packet';
         <p>Orders you send from this phone appear here.</p>
       }
       @if (pastOrders.orders().length > 0) {
-        <p class="muted">This is the order as you sent it. Contact us to change it.</p>
+        <p class="muted">These are the orders as you sent them. Contact us to change one.</p>
       }
     </div>
   `,

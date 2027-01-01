@@ -1,4 +1,5 @@
 import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, Validators } from '@angular/forms';
 import {
   Catalog,
@@ -15,6 +16,7 @@ import {
 import { Backend, readSavedValue, saveValue, toMessage } from '@ui';
 
 const CART_KEY = 'online-order-cart';
+const CUSTOMER_KEY = 'online-order-customer';
 const CATALOG_KEY = 'online-order-catalog';
 
 /** The order being made: the items for sale, the chosen quantities and the customer's details. */
@@ -55,7 +57,14 @@ export class OrderDraft {
 
   constructor() {
     effect(() => saveValue(CART_KEY, this.quantities()));
+    this.keepCustomerDetails();
     void this.loadCatalog();
+  }
+
+  /** Typed details survive a reload, so updating the app never makes the customer start again. */
+  private keepCustomerDetails(): void {
+    this.customerForm.patchValue(readSavedValue<Partial<CustomerDetails>>(CUSTOMER_KEY, {}));
+    this.customerForm.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => saveValue(CUSTOMER_KEY, this.customer()));
   }
 
   async loadCatalog(): Promise<void> {
