@@ -72,6 +72,10 @@ export class SellerStore {
     });
   }
 
+  async resendReceipt({ number }: Order): Promise<boolean> {
+    return this.run(() => this.sendAsSeller('resendReceipt', { token: this.token(), number }));
+  }
+
   /** An empty date keeps orders open. */
   async setLastOrderDate(date: string): Promise<boolean> {
     return this.run(async () => {

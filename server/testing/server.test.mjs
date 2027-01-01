@@ -104,6 +104,38 @@ describe('order service', () => {
     expect(htmlBody).not.toContain('<a ');
   });
 
+  describe('resending a receipt', () => {
+    const resend = (number, token = logIn()) => server.call('resendReceipt', { token, number });
+
+    it('sends the order with the changes made by the seller', () => {
+      server.call('placeOrder', order());
+      const token = logIn();
+      const changes = { customer: { ...customer, email: 'new@example.com' }, items: order().items };
+      server.call('updateOrder', { token, number: 'CNY-0001', ...changes, status: 'New', isPaid: true });
+
+      expect(resend('CNY-0001', token).result).toBe(null);
+      expect(server.emails).toHaveLength(2);
+      expect(server.emails[1]).toMatchObject({ to: 'new@example.com', subject: server.emails[0].subject });
+      expect(server.emails[1].body).toContain('Payment: Paid');
+    });
+
+    it('explains why a receipt was not sent', () => {
+      server.call('placeOrder', order({ customer: { ...customer, email: '' } }));
+      expect(resend('CNY-0001').error).toContain('no email');
+      expect(resend('CNY-0009').error).toContain('does not exist');
+
+      server.call('placeOrder', order());
+      server.emails.isFull = true;
+      expect(resend('CNY-0002').error).toContain('not sent');
+    });
+
+    it('can only be done by the seller', () => {
+      server.call('placeOrder', order());
+      expect(resend('CNY-0001', '').loginRequired).toBe(true);
+      expect(server.emails).toHaveLength(1);
+    });
+  });
+
   it('asks for missing permissions during setup', () => {
     expect(server.permissionChecks()).toBe(1);
   });

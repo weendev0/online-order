@@ -473,6 +473,7 @@ var OnlineOrder = (() => {
           };
         },
         updateOrder: (input) => this.updateOrder(input),
+        resendReceipt: (input) => this.resendReceipt(input),
         setLastOrderDate: (input) => this.setLastOrderDate(input)
       });
     }
@@ -517,8 +518,7 @@ var OnlineOrder = (() => {
       if (!ORDER_STATUSES.includes(input.status)) throw new UserError("Please choose a valid status.");
       const customer = validateCustomer(input.customer);
       return this.store.runExclusively(() => {
-        const order = this.store.getOrders().find((candidate) => candidate.number === input.number);
-        if (!order) throw new UserError("This order does not exist.");
+        const order = this.findOrder(input.number);
         const updatedOrder = {
           ...order,
           customer,
@@ -530,6 +530,14 @@ var OnlineOrder = (() => {
         return updatedOrder;
       });
     }
+    /** Uses the order as it is saved now, so the receipt includes the seller's changes. */
+    resendReceipt({ token, number }) {
+      this.requireSeller(token);
+      const order = this.findOrder(number);
+      if (order.customer.email === "") throw new UserError("This order has no email. Please add one first.");
+      if (!this.notifier.sendSummary(order)) throw new UserError("The receipt was not sent. Please try again later.");
+      return null;
+    }
     setLastOrderDate(input) {
       this.requireSeller(input.token);
       const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
@@ -540,6 +548,11 @@ var OnlineOrder = (() => {
       const token = this.sessions.logIn(String(password != null ? password : ""));
       if (!token) throw new UserError("The password is not correct.");
       return { token };
+    }
+    findOrder(number) {
+      const order = this.store.getOrders().find((candidate) => candidate.number === number);
+      if (!order) throw new UserError("This order does not exist.");
+      return order;
     }
     requireSeller(token) {
       if (!this.sessions.isValid(String(token != null ? token : ""))) throw new LoginRequiredError();

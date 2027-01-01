@@ -36,6 +36,7 @@ export interface RequestMap {
   logOut: { input: { token: string }; result: null };
   getSellerData: { input: { token: string }; result: SellerData };
   updateOrder: { input: UpdateOrderInput & { token: string }; result: Order };
+  resendReceipt: { input: { token: string; number: string }; result: null };
   setLastOrderDate: { input: { token: string; lastOrderDate: string }; result: { lastOrderDate: string } };
 }
 
@@ -62,6 +63,7 @@ export class RequestHandler {
       };
     },
     updateOrder: (input) => this.updateOrder(input),
+    resendReceipt: (input) => this.resendReceipt(input),
     setLastOrderDate: (input) => this.setLastOrderDate(input),
   };
 
@@ -121,8 +123,7 @@ export class RequestHandler {
     const customer = validateCustomer(input.customer);
 
     return this.store.runExclusively(() => {
-      const order = this.store.getOrders().find((candidate) => candidate.number === input.number);
-      if (!order) throw new UserError('This order does not exist.');
+      const order = this.findOrder(input.number);
 
       const updatedOrder: Order = {
         ...order,
@@ -136,6 +137,15 @@ export class RequestHandler {
     });
   }
 
+  /** Uses the order as it is saved now, so the receipt includes the seller's changes. */
+  private resendReceipt({ token, number }: { token: string; number: string }): null {
+    this.requireSeller(token);
+    const order = this.findOrder(number);
+    if (order.customer.email === '') throw new UserError('This order has no email. Please add one first.');
+    if (!this.notifier.sendSummary(order)) throw new UserError('The receipt was not sent. Please try again later.');
+    return null;
+  }
+
   private setLastOrderDate(input: { token: string; lastOrderDate: string }): { lastOrderDate: string } {
     this.requireSeller(input.token);
     const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
@@ -147,6 +157,12 @@ export class RequestHandler {
     const token = this.sessions.logIn(String(password ?? ''));
     if (!token) throw new UserError('The password is not correct.');
     return { token };
+  }
+
+  private findOrder(number: string): Order {
+    const order = this.store.getOrders().find((candidate) => candidate.number === number);
+    if (!order) throw new UserError('This order does not exist.');
+    return order;
   }
 
   private requireSeller(token: string): void {

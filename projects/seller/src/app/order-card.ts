@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, input, output, signal } f
 import { ORDER_STATUSES, Order, OrderStatus, SetContents } from '@core';
 import { RinggitPipe, SetContentsList } from '@ui';
 import { NEXT_STEPS } from './order-steps';
+import { ResendReceipt } from './resend-receipt';
 
 /** Tap to open the details. The main button moves the order to its next step. */
 @Component({
   selector: 'app-order-card',
-  imports: [DatePipe, RinggitPipe, SetContentsList],
+  imports: [DatePipe, ResendReceipt, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" class="heading" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
@@ -59,6 +60,9 @@ import { NEXT_STEPS } from './order-steps';
           </label>
           <button type="button" [disabled]="disabled()" (click)="edit.emit()">Edit order</button>
         </div>
+        @if (order().customer.email) {
+          <app-resend-receipt [order]="order()" />
+        }
       </div>
     }
 

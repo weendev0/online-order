@@ -4,7 +4,7 @@ Two phone apps for New Year orders, free to run:
 
 - **Customer app:** pick items into a gift tray, edit, check the summary, confirm.
 - **Email:** each customer gets a summary of their order.
-- **Seller app:** see orders and totals, find an order by email or phone number, move each order to its next step, edit, download Excel.
+- **Seller app:** see orders and totals, find an order by email or phone number, move each order to its next step, edit, send a receipt again, download Excel.
 
 Both are Angular 21 Progressive Web Apps on GitHub Pages. Orders are saved in your own Google Sheet through Google Apps Script.
 
