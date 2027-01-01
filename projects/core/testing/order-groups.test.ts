@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { Order, groupByEmail } from '../src';
+import { NO_DELIVERY_PLAN, Order, groupByEmail } from '../src';
 
 const order = (number: string, email: string): Order => ({
   number,
@@ -9,6 +9,7 @@ const order = (number: string, email: string): Order => ({
   pricing: { lines: [], subtotal: 0, discount: 0, total: 0 },
   status: 'New',
   isPaid: false,
+  delivery: NO_DELIVERY_PLAN,
 });
 
 it('groups orders by email, ignoring capitals, with the orders without an email last', () => {

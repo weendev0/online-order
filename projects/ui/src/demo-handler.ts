@@ -1,5 +1,6 @@
 import {
   DEFAULT_CATALOG,
+  NO_DELIVERY_PLAN,
   Order,
   OrderAlerts,
   OrderNotifier,
@@ -11,7 +12,7 @@ import {
 } from '@core';
 import { readSavedValue, saveValue } from './saved-value';
 
-const ORDERS_KEY = 'online-order-demo-orders';
+const ORDERS_KEY = 'online-order-demo-orders-2';
 const LAST_ORDER_DATE_KEY = 'online-order-demo-last-order-date';
 const ORDER_ALERTS_KEY = 'online-order-demo-order-alerts';
 const DEMO_PASSWORD = 'demo';
@@ -33,8 +34,8 @@ class DemoOrderStore implements OrderStore {
     this.save([...this.orders, order]);
   }
 
-  update(order: Order): void {
-    this.save(this.orders.map((saved) => (saved.number === order.number ? order : saved)));
+  update(changedOrders: readonly Order[]): void {
+    this.save(this.orders.map((saved) => changedOrders.find(({ number }) => number === saved.number) ?? saved));
   }
 
   runExclusively<T>(work: () => T): T {
@@ -111,6 +112,7 @@ function createSampleOrders(): Order[] {
     pricing: priceItems(items, DEFAULT_CATALOG),
     status: 'New',
     isPaid,
+    delivery: NO_DELIVERY_PLAN,
   });
 
   return [

@@ -11,7 +11,7 @@ import {
   lineSubtotal,
   summariseOrders,
 } from '../../projects/core/src';
-import { Cell, isYes, readRows, replaceRows, text } from './sheet-helpers';
+import { Cell, isYes, readRows, replaceRows, text, toDay } from './sheet-helpers';
 
 export const SHEETS = {
   orders: {
@@ -31,8 +31,10 @@ export const SHEETS = {
       'Paid',
       'Request ID',
       'Items (do not edit)',
-      // Added later, so it comes last: older rows keep their columns.
+      // Added later, so they come last: older rows keep their columns.
       'Email',
+      'Delivery date',
+      'Remark',
     ],
   },
   items: {
@@ -79,14 +81,18 @@ export class SheetOrderStore implements OrderStore {
   }
 
   add(order: Order): void {
-    const sheet = this.sheet('orders');
-    this.writeOrder(order, sheet.getLastRow() + 1);
+    this.writeOrder(order, this.sheet('orders').getLastRow() + 1);
+    this.refreshReports();
   }
 
-  update(order: Order): void {
-    const index = readRows(this.sheet('orders')).findIndex((row) => String(row[0]) === order.number);
-    if (index < 0) throw new UserError('This order does not exist.');
-    this.writeOrder(order, index + 2);
+  update(orders: readonly Order[]): void {
+    const savedNumbers = readRows(this.sheet('orders')).map((row) => String(row[0]));
+    for (const order of orders) {
+      const index = savedNumbers.indexOf(order.number);
+      if (index < 0) throw new UserError('This order does not exist.');
+      this.writeOrder(order, index + 2);
+    }
+    this.refreshReports();
   }
 
   runExclusively<T>(work: () => T): T {
@@ -103,7 +109,6 @@ export class SheetOrderStore implements OrderStore {
   private writeOrder(order: Order, rowNumber: number): void {
     const row = toRow(order);
     this.sheet('orders').getRange(rowNumber, 1, 1, row.length).setValues([row]);
-    this.refreshReports();
   }
 
   /** The order is already saved here, so a report problem must not make the customer order again. */
@@ -142,6 +147,8 @@ function toRow(order: Order): Cell[] {
     text(order.requestId),
     text(JSON.stringify(pricing.lines)),
     text(customer.email),
+    text(order.delivery.date),
+    text(order.delivery.remark),
   ];
 }
 
@@ -162,6 +169,8 @@ function toOrder(row: Cell[]): Order {
     requestId,
     lines,
     email,
+    deliveryDate,
+    remark,
   ] = row;
   const customer: CustomerDetails = {
     name: String(name),
@@ -184,6 +193,7 @@ function toOrder(row: Cell[]): Order {
     },
     status: ORDER_STATUSES.find((option) => option === status) ?? 'New',
     isPaid: isYes(paid),
+    delivery: { date: toDay(deliveryDate), remark: String(remark ?? '') },
   };
 }
 

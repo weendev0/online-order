@@ -1,5 +1,6 @@
 export * from './catalog';
 export * from './default-catalog';
+export * from './delivery-plan';
 export * from './order';
 export * from './order-alerts';
 export * from './order-groups';
@@ -10,6 +11,7 @@ export * from './order-window';
 export * from './payment-account';
 export * from './ports';
 export * from './pricing';
+export * from './real-date';
 export * from './request-handler';
 export * from './set-contents';
 export * from './user-error';

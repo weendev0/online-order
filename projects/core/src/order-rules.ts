@@ -19,9 +19,9 @@ export function isValidEmail(email: string): boolean {
 
 /** Returns clean details, or throws a message the user can act on. */
 export function validateCustomer(input: CustomerDetails): CustomerDetails {
-  const name = clean(input.name, 'Name', MAX_NAME_LENGTH);
-  const phone = clean(input.phone, 'Phone number', MAX_PHONE_LENGTH);
-  const email = clean(input.email, 'Email', MAX_EMAIL_LENGTH);
+  const name = cleanText(input.name, 'Name', MAX_NAME_LENGTH);
+  const phone = cleanText(input.phone, 'Phone number', MAX_PHONE_LENGTH);
+  const email = cleanText(input.email, 'Email', MAX_EMAIL_LENGTH);
   if (!name) throw new UserError('Please enter a name.');
   if (!isValidPhone(phone)) throw new UserError('Please enter a valid phone number, such as 012-345 6789.');
   if (email && !isValidEmail(email)) throw new UserError('Please enter a valid email, such as name@example.com.');
@@ -32,8 +32,8 @@ export function validateCustomer(input: CustomerDetails): CustomerDetails {
     phone,
     email,
     fulfilment: input.fulfilment,
-    address: input.fulfilment === 'Delivery' ? clean(input.address, 'Address', MAX_TEXT_LENGTH) : '',
-    notes: clean(input.notes, 'Notes', MAX_TEXT_LENGTH),
+    address: input.fulfilment === 'Delivery' ? cleanText(input.address, 'Address', MAX_TEXT_LENGTH) : '',
+    notes: cleanText(input.notes, 'Notes', MAX_TEXT_LENGTH),
   };
 }
 
@@ -45,7 +45,7 @@ export function needsPreparing(order: Order): boolean {
   return order.status === 'New' || order.status === 'Preparing';
 }
 
-function clean(value: unknown, fieldName: string, maxLength: number): string {
+export function cleanText(value: unknown, fieldName: string, maxLength: number): string {
   const text = String(value ?? '').trim();
   if (text.length > maxLength) throw new UserError(`${fieldName} can have at most ${maxLength} characters.`);
   return text;

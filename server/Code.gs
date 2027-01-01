@@ -319,9 +319,9 @@ var OnlineOrder = (() => {
     return /^[^\s@,;:<>()"]+@[^\s@,;:<>()"]+\.[^\s@,;:<>()"]+$/.test(email);
   }
   function validateCustomer(input) {
-    const name = clean(input.name, "Name", MAX_NAME_LENGTH);
-    const phone = clean(input.phone, "Phone number", MAX_PHONE_LENGTH);
-    const email = clean(input.email, "Email", MAX_EMAIL_LENGTH);
+    const name = cleanText(input.name, "Name", MAX_NAME_LENGTH);
+    const phone = cleanText(input.phone, "Phone number", MAX_PHONE_LENGTH);
+    const email = cleanText(input.email, "Email", MAX_EMAIL_LENGTH);
     if (!name) throw new UserError("Please enter a name.");
     if (!isValidPhone(phone)) throw new UserError("Please enter a valid phone number, such as 012-345 6789.");
     if (email && !isValidEmail(email)) throw new UserError("Please enter a valid email, such as name@example.com.");
@@ -331,8 +331,8 @@ var OnlineOrder = (() => {
       phone,
       email,
       fulfilment: input.fulfilment,
-      address: input.fulfilment === "Delivery" ? clean(input.address, "Address", MAX_TEXT_LENGTH) : "",
-      notes: clean(input.notes, "Notes", MAX_TEXT_LENGTH)
+      address: input.fulfilment === "Delivery" ? cleanText(input.address, "Address", MAX_TEXT_LENGTH) : "",
+      notes: cleanText(input.notes, "Notes", MAX_TEXT_LENGTH)
     };
   }
   function countsTowardsSales(order) {
@@ -341,10 +341,28 @@ var OnlineOrder = (() => {
   function needsPreparing(order) {
     return order.status === "New" || order.status === "Preparing";
   }
-  function clean(value, fieldName, maxLength) {
+  function cleanText(value, fieldName, maxLength) {
     const text2 = String(value != null ? value : "").trim();
     if (text2.length > maxLength) throw new UserError(`${fieldName} can have at most ${maxLength} characters.`);
     return text2;
+  }
+
+  // projects/core/src/real-date.ts
+  function validateDate(input) {
+    const date = String(input != null ? input : "");
+    if (date !== "" && !isRealDate(date)) throw new UserError("Please choose a valid date.");
+    return date;
+  }
+  function isRealDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    const time = Date.parse(`${date}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date);
+  }
+
+  // projects/core/src/delivery-plan.ts
+  var NO_DELIVERY_PLAN = { date: "", remark: "" };
+  function validateDeliveryPlan(input) {
+    return { date: validateDate(input == null ? void 0 : input.date), remark: cleanText(input == null ? void 0 : input.remark, "Remark", MAX_TEXT_LENGTH) };
   }
 
   // projects/core/src/order-alerts.ts
@@ -447,16 +465,6 @@ var OnlineOrder = (() => {
     const today = new Date(now.getTime() + MALAYSIA_OFFSET_MS).toISOString().slice(0, 10);
     return lastOrderDate === "" || today <= lastOrderDate;
   }
-  function validateLastOrderDate(input) {
-    const date = String(input != null ? input : "");
-    if (date !== "" && !isRealDate(date)) throw new UserError("Please choose a valid date.");
-    return date;
-  }
-  function isRealDate(date) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-    const time = Date.parse(`${date}T00:00:00Z`);
-    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date);
-  }
 
   // projects/core/src/request-handler.ts
   var RequestHandler = class {
@@ -484,6 +492,7 @@ var OnlineOrder = (() => {
           };
         },
         updateOrder: (input) => this.updateOrder(input),
+        planDelivery: (input) => this.planDelivery(input),
         resendReceipt: (input) => this.resendReceipt(input),
         setLastOrderDate: (input) => this.setLastOrderDate(input),
         setOrderAlerts: (input) => this.setOrderAlerts(input)
@@ -527,7 +536,8 @@ var OnlineOrder = (() => {
           customer,
           pricing,
           status: "New",
-          isPaid: false
+          isPaid: false,
+          delivery: NO_DELIVERY_PLAN
         };
         this.store.add(order);
         return { order, isNew: true };
@@ -546,8 +556,22 @@ var OnlineOrder = (() => {
           status: input.status,
           isPaid: input.isPaid === true
         };
-        this.store.update(updatedOrder);
+        this.store.update([updatedOrder]);
         return updatedOrder;
+      });
+    }
+    /** Gives all the orders the same plan, and changes none of them when one does not exist. */
+    planDelivery(input) {
+      this.requireSeller(input.token);
+      const { numbers } = input;
+      if (!Array.isArray(numbers) || numbers.length === 0) throw new UserError("Please choose an order.");
+      const delivery = validateDeliveryPlan(input.delivery);
+      return this.store.runExclusively(() => {
+        const orders = this.store.getOrders().filter((order) => numbers.includes(order.number));
+        if (orders.length !== new Set(numbers).size) throw new UserError("An order does not exist. Please refresh.");
+        const plannedOrders = orders.map((order) => ({ ...order, delivery }));
+        this.store.update(plannedOrders);
+        return plannedOrders;
       });
     }
     /** Uses the order as it is saved now, so the receipt includes the seller's changes. */
@@ -561,7 +585,7 @@ var OnlineOrder = (() => {
     }
     setLastOrderDate(input) {
       this.requireSeller(input.token);
-      const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
+      const lastOrderDate = validateDate(input.lastOrderDate);
       this.settings.setLastOrderDate(lastOrderDate);
       return { lastOrderDate };
     }
@@ -769,16 +793,26 @@ var OnlineOrder = (() => {
     <td style="padding:4px 0;vertical-align:top;word-break:break-word">${value}</td>
   </tr>`;
   }
-  function toDetails({ customer, isPaid }) {
+  function toDetails({ customer, isPaid, delivery }) {
     const details = [
       ["Name", customer.name],
       ["Phone", customer.phone],
       ["Method", customer.fulfilment]
     ];
     if (customer.fulfilment === "Delivery") details.push(["Address", customer.address || "To be confirmed"]);
+    if (delivery.date) details.push([`${customer.fulfilment} date`, toReadableDate(delivery.date)]);
     if (customer.notes) details.push(["Notes", customer.notes]);
     details.push(["Payment", isPaid ? "Paid" : "Not paid yet"]);
     return details;
+  }
+  function toReadableDate(date) {
+    return (/* @__PURE__ */ new Date(`${date}T00:00:00Z`)).toLocaleDateString("en-GB", {
+      timeZone: "UTC",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric"
+    });
   }
 
   // server/src/order-email.ts
@@ -928,6 +962,10 @@ var OnlineOrder = (() => {
   function isYes(value) {
     return String(value != null ? value : "").trim().toLowerCase() === "yes";
   }
+  function toDay(value) {
+    const day = value instanceof Date ? Utilities.formatDate(value, TIME_ZONE, "yyyy-MM-dd") : String(value != null ? value : "");
+    return isRealDate(day) ? day : "";
+  }
 
   // server/src/sheet-order-store.ts
   var SHEETS = {
@@ -948,8 +986,10 @@ var OnlineOrder = (() => {
         "Paid",
         "Request ID",
         "Items (do not edit)",
-        // Added later, so it comes last: older rows keep their columns.
-        "Email"
+        // Added later, so they come last: older rows keep their columns.
+        "Email",
+        "Delivery date",
+        "Remark"
       ]
     },
     items: {
@@ -985,13 +1025,17 @@ var OnlineOrder = (() => {
       return readRows(this.sheet("orders")).filter((row) => row[0] !== "").map(toOrder);
     }
     add(order) {
-      const sheet = this.sheet("orders");
-      this.writeOrder(order, sheet.getLastRow() + 1);
+      this.writeOrder(order, this.sheet("orders").getLastRow() + 1);
+      this.refreshReports();
     }
-    update(order) {
-      const index = readRows(this.sheet("orders")).findIndex((row) => String(row[0]) === order.number);
-      if (index < 0) throw new UserError("This order does not exist.");
-      this.writeOrder(order, index + 2);
+    update(orders) {
+      const savedNumbers = readRows(this.sheet("orders")).map((row) => String(row[0]));
+      for (const order of orders) {
+        const index = savedNumbers.indexOf(order.number);
+        if (index < 0) throw new UserError("This order does not exist.");
+        this.writeOrder(order, index + 2);
+      }
+      this.refreshReports();
     }
     runExclusively(work) {
       const lock = LockService.getScriptLock();
@@ -1006,7 +1050,6 @@ var OnlineOrder = (() => {
     writeOrder(order, rowNumber) {
       const row = toRow(order);
       this.sheet("orders").getRange(rowNumber, 1, 1, row.length).setValues([row]);
-      this.refreshReports();
     }
     /** The order is already saved here, so a report problem must not make the customer order again. */
     refreshReports() {
@@ -1041,7 +1084,9 @@ var OnlineOrder = (() => {
       order.isPaid ? "Yes" : "No",
       text(order.requestId),
       text(JSON.stringify(pricing.lines)),
-      text(customer.email)
+      text(customer.email),
+      text(order.delivery.date),
+      text(order.delivery.remark)
     ];
   }
   function toOrder(row) {
@@ -1061,7 +1106,9 @@ var OnlineOrder = (() => {
       paid,
       requestId,
       lines,
-      email
+      email,
+      deliveryDate,
+      remark
     ] = row;
     const customer = {
       name: String(name),
@@ -1083,7 +1130,8 @@ var OnlineOrder = (() => {
         total: Number(total)
       },
       status: (_b = ORDER_STATUSES.find((option) => option === status)) != null ? _b : "New",
-      isPaid: isYes(paid)
+      isPaid: isYes(paid),
+      delivery: { date: toDay(deliveryDate), remark: String(remark != null ? remark : "") }
     };
   }
   function toItemRows(order) {

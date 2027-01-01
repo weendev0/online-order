@@ -1,3 +1,6 @@
+import { isRealDate } from '../../projects/core/src';
+import { TIME_ZONE } from './time-zone';
+
 export type Cell = string | number | boolean | Date;
 
 /**
@@ -26,4 +29,10 @@ export function isYes(value: Cell | undefined): boolean {
       .trim()
       .toLowerCase() === 'yes'
   );
+}
+
+/** A day such as 2027-02-05, also when someone typed it in the sheet as a date. Empty for anything else. */
+export function toDay(value: Cell | undefined): string {
+  const day = value instanceof Date ? Utilities.formatDate(value, TIME_ZONE, 'yyyy-MM-dd') : String(value ?? '');
+  return isRealDate(day) ? day : '';
 }

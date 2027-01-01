@@ -1,8 +1,10 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   Action,
+  DeliveryPlan,
   Input,
   LoginRequiredError,
+  NO_DELIVERY_PLAN,
   Order,
   OrderAlerts,
   Product,
@@ -69,9 +71,14 @@ export class SellerStore {
         isPaid: order.isPaid,
         ...change,
       });
-      this.orders.update(
-        (orders) => orders?.map((saved) => (saved.number === updatedOrder.number ? updatedOrder : saved)) ?? null,
-      );
+      this.replaceOrders([updatedOrder]);
+    });
+  }
+
+  async planDelivery(orders: readonly Order[], delivery: DeliveryPlan): Promise<boolean> {
+    return this.run(async () => {
+      const numbers = orders.map(({ number }) => number);
+      this.replaceOrders(await this.sendAsSeller('planDelivery', { token: this.token(), numbers, delivery }));
     });
   }
 
@@ -93,6 +100,11 @@ export class SellerStore {
     );
   }
 
+  private replaceOrders(changedOrders: readonly Order[]): void {
+    const changes = new Map(changedOrders.map((order) => [order.number, order]));
+    this.orders.update((orders) => orders?.map((order) => changes.get(order.number) ?? order) ?? null);
+  }
+
   private async fetchProducts(): Promise<void> {
     this.products.set((await this.backend.send('getCatalog', {})).products);
   }
@@ -103,7 +115,8 @@ export class SellerStore {
     const { orders, excelUrl, lastOrderDate, orderAlerts } = await this.sendAsSeller('getSellerData', {
       token: this.token(),
     });
-    this.orders.set(orders);
+    // An older server sends no plans.
+    this.orders.set(orders.map((order) => ({ ...order, delivery: order.delivery ?? NO_DELIVERY_PLAN })));
     this.excelUrl.set(excelUrl);
     this.orderAlerts.set(orderAlerts ?? null);
     this.lastOrderDate.set(lastOrderDate);

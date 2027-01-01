@@ -104,6 +104,52 @@ describe('order service', () => {
     expect(htmlBody).not.toContain('<a ');
   });
 
+  describe('planning a delivery', () => {
+    const delivery = { date: '2027-02-05', remark: '=Call first' };
+    const plan = (numbers, changes = {}, token = logIn()) =>
+      server.call('planDelivery', { token, numbers, delivery: { ...delivery, ...changes } });
+    const load = () => server.call('getSellerData', { token: logIn() }).result.orders.map((saved) => saved.delivery);
+    beforeEach(() => [1, 2, 3].forEach(() => server.call('placeOrder', order())));
+
+    it('gives several orders the same date and remark and leaves the others alone', () => {
+      const none = { date: '', remark: '' };
+      expect(load()).toEqual([none, none, none]);
+      expect(plan(['CNY-0001', 'CNY-0003']).result.map(({ number }) => number)).toEqual(['CNY-0001', 'CNY-0003']);
+      expect(load()).toEqual([delivery, none, delivery]);
+      plan(['CNY-0001'], none);
+      expect(load()).toEqual([delivery, none, none]);
+    });
+
+    it('keeps the plan when the order is edited, and never emails the remark', () => {
+      const token = logIn();
+      plan(['CNY-0001'], {}, token);
+      const { items } = order();
+      server.call('updateOrder', { token, number: 'CNY-0001', customer, items, status: 'Ready', isPaid: false });
+      expect(load()[2]).toEqual(delivery);
+      server.call('resendReceipt', { token, number: 'CNY-0001' });
+      const { body, htmlBody } = server.emails.at(-1);
+      expect(body).toContain('Delivery date: Fri, 5 Feb 2027');
+      expect(body + htmlBody).not.toContain('Call first');
+    });
+
+    it('ignores a date that someone typed wrongly in the sheet', () => {
+      server.sheets.get('Orders').rows[1][15] = 'next week';
+      expect(load()[2].date).toBe('');
+    });
+
+    it.each([
+      ['an unknown order', ['CNY-0001', 'CNY-0009'], {}],
+      ['no orders', [], {}],
+      ['a wrong date', ['CNY-0001'], { date: '2027-02-31' }],
+      ['a long remark', ['CNY-0001'], { remark: 'a'.repeat(301) }],
+    ])('refuses %s and changes nothing', (_, numbers, changes) => {
+      expect(plan(numbers, changes).error).toBeTruthy();
+      expect(load().every(({ date }) => date === '')).toBe(true);
+    });
+
+    it('can only be done by the seller', () => expect(plan(['CNY-0001'], {}, '').loginRequired).toBe(true));
+  });
+
   describe('telling the customer how to pay', () => {
     const account = { method: "Touch 'n Go or DuitNow", number: '0120000000', name: 'Mei <Ling>' };
     beforeEach(() => server.sheets.get('Payment').rows.push([account.method, account.number, account.name]));

@@ -1,3 +1,4 @@
+import { DeliveryPlan } from './delivery-plan';
 import { PaymentAccount } from './payment-account';
 
 export const FULFILMENT_METHODS = ['Pickup', 'Delivery'] as const;
@@ -46,6 +47,7 @@ export interface Order {
   readonly pricing: OrderPricing;
   readonly status: OrderStatus;
   readonly isPaid: boolean;
+  readonly delivery: DeliveryPlan;
 }
 
 export interface PlacedOrder extends Order {

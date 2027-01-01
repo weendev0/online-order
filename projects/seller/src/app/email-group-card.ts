@@ -1,11 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
-import { EmailGroup, SetContents, summariseOrders } from '@core';
+import { EmailGroup, SetContents, countsTowardsSales, summariseOrders } from '@core';
 import { RinggitPipe, SetContentsList } from '@ui';
+import { DeliveryPlanForm } from './delivery-plan-form';
 
 /** Everything one customer ordered, added up. A button shows the separate orders, which the parent puts inside. */
 @Component({
   selector: 'app-email-group-card',
-  imports: [RinggitPipe, SetContentsList],
+  imports: [DeliveryPlanForm, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
@@ -43,6 +44,11 @@ import { RinggitPipe, SetContentsList } from '@ui';
         }
       </div>
     </div>
+
+    <!-- Orders without an email can belong to different customers. -->
+    @if (group().email && activeOrders().length > 0) {
+      <app-delivery-plan-form [orders]="activeOrders()" />
+    }
 
     <button type="button" class="button" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
       {{ isOpen() ? 'Hide orders' : 'View ' + orderCountLabel() }}
@@ -97,6 +103,7 @@ export class EmailGroupCard {
   readonly setContents = input.required<SetContents>();
 
   protected readonly isOpen = signal(false);
+  protected readonly activeOrders = computed(() => this.group().orders.filter(countsTowardsSales));
   /** Cancelled orders do not count, as in the totals at the top of the page. */
   protected readonly totals = computed(() => summariseOrders(this.group().orders));
   protected readonly cancelledCount = computed(() => this.group().orders.length - this.totals().orderCount);

@@ -182,14 +182,26 @@ function toDetailRow(label: string, value: string): Html {
 }
 
 /** What the customer entered, and whether it is paid. */
-export function toDetails({ customer, isPaid }: Order): Detail[] {
+export function toDetails({ customer, isPaid, delivery }: Order): Detail[] {
   const details: Detail[] = [
     ['Name', customer.name],
     ['Phone', customer.phone],
     ['Method', customer.fulfilment],
   ];
   if (customer.fulfilment === 'Delivery') details.push(['Address', customer.address || 'To be confirmed']);
+  if (delivery.date) details.push([`${customer.fulfilment} date`, toReadableDate(delivery.date)]);
   if (customer.notes) details.push(['Notes', customer.notes]);
   details.push(['Payment', isPaid ? 'Paid' : 'Not paid yet']);
   return details;
+}
+
+/** Turns 2027-02-05 into "Fri, 5 Feb 2027". */
+function toReadableDate(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 }

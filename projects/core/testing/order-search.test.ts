@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Order, matchesSearch } from '../src';
+import { NO_DELIVERY_PLAN, Order, matchesSearch } from '../src';
 
 const order: Order = {
   number: 'CNY-0007',
@@ -16,6 +16,7 @@ const order: Order = {
   pricing: { lines: [], subtotal: 0, discount: 0, total: 0 },
   status: 'New',
   isPaid: false,
+  delivery: NO_DELIVERY_PLAN,
 };
 
 describe('matchesSearch', () => {

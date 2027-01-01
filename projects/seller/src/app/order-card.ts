@@ -40,6 +40,12 @@ import { ResendReceipt } from './resend-receipt';
         @if (order().customer.fulfilment === 'Delivery') {
           <p class="user-text">{{ order().customer.address || 'No address yet' }}</p>
         }
+        @if (order().delivery.date; as date) {
+          <p>{{ order().customer.fulfilment }} date: {{ date | date: 'EEE, d MMM yyyy' }}</p>
+        }
+        @if (order().delivery.remark; as remark) {
+          <p class="user-text">Remark: {{ remark }}</p>
+        }
         @if (order().customer.notes) {
           <p class="user-text">Notes: {{ order().customer.notes }}</p>
         }

@@ -8,7 +8,7 @@ export interface OrderStore {
   getCatalog(): Catalog;
   getOrders(): readonly Order[];
   add(order: Order): void;
-  update(order: Order): void;
+  update(orders: readonly Order[]): void;
   /** Runs one change at a time, so two customers can never get the same order number. */
   runExclusively<T>(work: () => T): T;
 }

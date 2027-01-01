@@ -1,10 +1,12 @@
 import { Shop } from './catalog';
+import { DeliveryPlan, NO_DELIVERY_PLAN, validateDeliveryPlan } from './delivery-plan';
 import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus, PlacedOrder } from './order';
 import { validateCustomer } from './order-rules';
 import { OrderAlerts, validateOrderAlerts } from './order-alerts';
-import { isOrderingOpen, validateLastOrderDate } from './order-window';
+import { isOrderingOpen } from './order-window';
 import { OrderNotifier, OrderStore, SellerSessions, SettingsStore } from './ports';
 import { priceItems } from './pricing';
+import { validateDate } from './real-date';
 import { LoginRequiredError, UserError } from './user-error';
 
 export interface PlaceOrderInput {
@@ -38,6 +40,10 @@ export interface RequestMap {
   logOut: { input: { token: string }; result: null };
   getSellerData: { input: { token: string }; result: SellerData };
   updateOrder: { input: UpdateOrderInput & { token: string }; result: Order };
+  planDelivery: {
+    input: { token: string; numbers: readonly string[]; delivery: DeliveryPlan };
+    result: readonly Order[];
+  };
   resendReceipt: { input: { token: string; number: string }; result: null };
   setLastOrderDate: { input: { token: string; lastOrderDate: string }; result: { lastOrderDate: string } };
   setOrderAlerts: { input: { token: string; orderAlerts: OrderAlerts }; result: OrderAlerts };
@@ -67,6 +73,7 @@ export class RequestHandler {
       };
     },
     updateOrder: (input) => this.updateOrder(input),
+    planDelivery: (input) => this.planDelivery(input),
     resendReceipt: (input) => this.resendReceipt(input),
     setLastOrderDate: (input) => this.setLastOrderDate(input),
     setOrderAlerts: (input) => this.setOrderAlerts(input),
@@ -125,6 +132,7 @@ export class RequestHandler {
         pricing,
         status: 'New',
         isPaid: false,
+        delivery: NO_DELIVERY_PLAN,
       };
       this.store.add(order);
       return { order, isNew: true };
@@ -146,8 +154,25 @@ export class RequestHandler {
         status: input.status,
         isPaid: input.isPaid === true,
       };
-      this.store.update(updatedOrder);
+      this.store.update([updatedOrder]);
       return updatedOrder;
+    });
+  }
+
+  /** Gives all the orders the same plan, and changes none of them when one does not exist. */
+  private planDelivery(input: Input<'planDelivery'>): readonly Order[] {
+    this.requireSeller(input.token);
+    const { numbers } = input;
+    if (!Array.isArray(numbers) || numbers.length === 0) throw new UserError('Please choose an order.');
+    const delivery = validateDeliveryPlan(input.delivery);
+
+    return this.store.runExclusively(() => {
+      const orders = this.store.getOrders().filter((order) => numbers.includes(order.number));
+      if (orders.length !== new Set(numbers).size) throw new UserError('An order does not exist. Please refresh.');
+
+      const plannedOrders = orders.map((order) => ({ ...order, delivery }));
+      this.store.update(plannedOrders);
+      return plannedOrders;
     });
   }
 
@@ -163,7 +188,7 @@ export class RequestHandler {
 
   private setLastOrderDate(input: { token: string; lastOrderDate: string }): { lastOrderDate: string } {
     this.requireSeller(input.token);
-    const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
+    const lastOrderDate = validateDate(input.lastOrderDate);
     this.settings.setLastOrderDate(lastOrderDate);
     return { lastOrderDate };
   }
