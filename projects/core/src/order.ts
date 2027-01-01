@@ -43,3 +43,6 @@ export interface Order {
   readonly status: OrderStatus;
   readonly isPaid: boolean;
 }
+
+/** An order without personal details: safe to show to anyone who knows the phone number. */
+export type OrderReceipt = Pick<Order, 'number' | 'createdAt' | 'pricing' | 'status' | 'isPaid'>;

@@ -1,6 +1,6 @@
 import { Catalog } from './catalog';
-import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus } from './order';
-import { validateCustomer } from './order-rules';
+import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderReceipt, OrderStatus } from './order';
+import { isSamePhone, isValidPhone, validateCustomer } from './order-rules';
 import { OrderStore, SellerSessions } from './ports';
 import { priceItems } from './pricing';
 import { LoginRequiredError, UserError } from './user-error';
@@ -30,6 +30,7 @@ export interface SellerData {
 export interface RequestMap {
   getCatalog: { input: Record<string, never>; result: Catalog };
   placeOrder: { input: PlaceOrderInput; result: Order };
+  findOrders: { input: { phone: string }; result: readonly OrderReceipt[] };
   logIn: { input: { password: string }; result: { token: string } };
   logOut: { input: { token: string }; result: null };
   getSellerData: { input: { token: string }; result: SellerData };
@@ -45,6 +46,7 @@ export class RequestHandler {
   private readonly useCases: { [A in Action]: (input: Input<A>) => Result<A> } = {
     getCatalog: () => this.store.getCatalog(),
     placeOrder: (input) => this.placeOrder(input),
+    findOrders: ({ phone }) => this.findOrders(phone),
     logIn: ({ password }) => this.logIn(password),
     logOut: ({ token }) => {
       this.sessions.logOut(token);
@@ -96,6 +98,17 @@ export class RequestHandler {
     });
   }
 
+  private findOrders(typedPhone: string): OrderReceipt[] {
+    const phone = String(typedPhone ?? '').trim();
+    if (!isValidPhone(phone)) throw new UserError('Please enter a valid phone number.');
+
+    return this.store
+      .getOrders()
+      .filter((order) => isSamePhone(order.customer.phone, phone))
+      .map(toReceipt)
+      .reverse();
+  }
+
   private updateOrder(input: UpdateOrderInput & { token: string }): Order {
     this.requireSeller(input.token);
     if (!ORDER_STATUSES.includes(input.status)) throw new UserError('Please choose a valid status.');
@@ -126,6 +139,11 @@ export class RequestHandler {
   private requireSeller(token: string): void {
     if (!this.sessions.isValid(String(token ?? ''))) throw new LoginRequiredError();
   }
+}
+
+/** Names each field, so a field added to Order later is never shown by accident. */
+function toReceipt({ number, createdAt, pricing, status, isPaid }: Order): OrderReceipt {
+  return { number, createdAt, pricing, status, isPaid };
 }
 
 function nextOrderNumber(orders: readonly Order[]): string {

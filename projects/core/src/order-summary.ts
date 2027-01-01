@@ -1,4 +1,4 @@
-import { Order } from './order';
+import { OrderReceipt } from './order';
 import { countsTowardsSales, needsPreparing } from './order-rules';
 import { roundToSen, sum } from './pricing';
 
@@ -17,7 +17,7 @@ export interface OrderSummary {
   readonly products: readonly ProductTotal[];
 }
 
-export function summariseOrders(orders: readonly Order[]): OrderSummary {
+export function summariseOrders(orders: readonly OrderReceipt[]): OrderSummary {
   const validOrders = orders.filter(countsTowardsSales);
   return {
     orderCount: validOrders.length,
@@ -27,11 +27,11 @@ export function summariseOrders(orders: readonly Order[]): OrderSummary {
   };
 }
 
-function totalOf(orders: readonly Order[]): number {
+function totalOf(orders: readonly OrderReceipt[]): number {
   return roundToSen(sum(orders.map((order) => order.pricing.total)));
 }
 
-function totalProducts(orders: readonly Order[]): ProductTotal[] {
+function totalProducts(orders: readonly OrderReceipt[]): ProductTotal[] {
   const totals = new Map<string, ProductTotal>();
 
   for (const order of orders) {

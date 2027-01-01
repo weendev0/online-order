@@ -314,6 +314,9 @@ var OnlineOrder = (() => {
     const digits = phone.replace(/\D/g, "").length;
     return /^[\d+\- ]+$/.test(phone) && digits >= 8 && digits <= 15;
   }
+  function isSamePhone(first, second) {
+    return toLocalDigits(first) === toLocalDigits(second);
+  }
   function validateCustomer(input) {
     const name = clean(input.name, "Name", MAX_NAME_LENGTH);
     const phone = clean(input.phone, "Phone number", MAX_PHONE_LENGTH);
@@ -333,6 +336,9 @@ var OnlineOrder = (() => {
   }
   function needsPreparing(order) {
     return order.status === "New" || order.status === "Preparing";
+  }
+  function toLocalDigits(phone) {
+    return phone.replace(/\D/g, "").replace(/^60/, "0");
   }
   function clean(value, fieldName, maxLength) {
     const text2 = String(value != null ? value : "").trim();
@@ -433,6 +439,7 @@ var OnlineOrder = (() => {
       __publicField(this, "useCases", {
         getCatalog: () => this.store.getCatalog(),
         placeOrder: (input) => this.placeOrder(input),
+        findOrders: ({ phone }) => this.findOrders(phone),
         logIn: ({ password }) => this.logIn(password),
         logOut: ({ token }) => {
           this.sessions.logOut(token);
@@ -473,6 +480,11 @@ var OnlineOrder = (() => {
         return order;
       });
     }
+    findOrders(typedPhone) {
+      const phone = String(typedPhone != null ? typedPhone : "").trim();
+      if (!isValidPhone(phone)) throw new UserError("Please enter a valid phone number.");
+      return this.store.getOrders().filter((order) => isSamePhone(order.customer.phone, phone)).map(toReceipt).reverse();
+    }
     updateOrder(input) {
       this.requireSeller(input.token);
       if (!ORDER_STATUSES.includes(input.status)) throw new UserError("Please choose a valid status.");
@@ -500,6 +512,9 @@ var OnlineOrder = (() => {
       if (!this.sessions.isValid(String(token != null ? token : ""))) throw new LoginRequiredError();
     }
   };
+  function toReceipt({ number, createdAt, pricing, status, isPaid }) {
+    return { number, createdAt, pricing, status, isPaid };
+  }
   function nextOrderNumber(orders) {
     const highest = Math.max(0, ...orders.map((order) => Number(order.number.split("-")[1]) || 0));
     return `CNY-${String(highest + 1).padStart(4, "0")}`;
@@ -740,7 +755,7 @@ var OnlineOrder = (() => {
   var SPREADSHEET_PROPERTY = "SPREADSHEET_ID";
   var TIME_ZONE = "Asia/Kuala_Lumpur";
   var RATE_WINDOW_SECONDS = 600;
-  var RATE_LIMITS = { logIn: 20, placeOrder: 100 };
+  var RATE_LIMITS = { logIn: 20, placeOrder: 100, findOrders: 60 };
   function setup() {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     spreadsheet.setSpreadsheetTimeZone(TIME_ZONE);

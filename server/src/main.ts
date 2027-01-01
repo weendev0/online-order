@@ -7,7 +7,7 @@ const SPREADSHEET_PROPERTY = 'SPREADSHEET_ID';
 const TIME_ZONE = 'Asia/Kuala_Lumpur';
 const RATE_WINDOW_SECONDS = 600;
 /** Most requests of one kind in ten minutes, for all visitors together. */
-const RATE_LIMITS: Partial<Record<Action, number>> = { logIn: 20, placeOrder: 100 };
+const RATE_LIMITS: Partial<Record<Action, number>> = { logIn: 20, placeOrder: 100, findOrders: 60 };
 
 /** Run once by hand: creates the sheets, the starting items and the seller password. Safe to run again. */
 export function setup(): void {

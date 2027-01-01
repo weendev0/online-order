@@ -1,8 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { Order, roundToSen, sum, summariseOrders } from '@core';
+import { OrderReceipt, countsTowardsSales, roundToSen, sum, summariseOrders } from '@core';
 import { RinggitPipe } from '@ui';
 
-/** Adds up every order sent from this phone: the amount, the promo savings and the quantity of each item. */
+/** Adds up every order that is not cancelled: the amount, the promo savings and the quantity of each item. */
 @Component({
   selector: 'app-all-orders-summary',
   imports: [RinggitPipe],
@@ -69,7 +69,15 @@ import { RinggitPipe } from '@ui';
   `,
 })
 export class AllOrdersSummary {
-  readonly orders = input.required<readonly Order[]>();
+  readonly orders = input.required<readonly OrderReceipt[]>();
   protected readonly summary = computed(() => summariseOrders(this.orders()));
-  protected readonly savings = computed(() => roundToSen(sum(this.orders().map((order) => order.pricing.discount))));
+  protected readonly savings = computed(() =>
+    roundToSen(
+      sum(
+        this.orders()
+          .filter(countsTowardsSales)
+          .map((order) => order.pricing.discount),
+      ),
+    ),
+  );
 }

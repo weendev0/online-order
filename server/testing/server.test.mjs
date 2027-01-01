@@ -61,6 +61,26 @@ describe('order service', () => {
     expect(server.sheets.get('Orders').rows).toHaveLength(1);
   });
 
+  it('finds orders by phone number, newest first, without personal details', () => {
+    server.call('placeOrder', order({ customer: { ...customer, address: 'Jalan 1', notes: 'Ring the bell' } }));
+    server.call('placeOrder', order({ customer: { ...customer, phone: '0199999999' } }));
+    server.call('placeOrder', order({ customer: { ...customer, phone: '+60 12-345 6789' } }));
+
+    const found = server.call('findOrders', { phone: '012-345 6789' }).result;
+    expect(found.map((receipt) => receipt.number)).toEqual(['CNY-0003', 'CNY-0001']);
+    expect(Object.keys(found[0]).sort()).toEqual(['createdAt', 'isPaid', 'number', 'pricing', 'status']);
+    expect(server.call('findOrders', { phone: '0111111111' }).result).toEqual([]);
+  });
+
+  it.each(['', '123', '=1+1', undefined])('refuses to find orders for the phone number %s', (phone) => {
+    expect(server.call('findOrders', { phone }).error).toBeTruthy();
+  });
+
+  it('limits how often phone numbers can be tried', () => {
+    for (let i = 0; i < 60; i++) server.call('findOrders', { phone: '0111111111' });
+    expect(server.call('findOrders', { phone: '0123456789' }).error).toContain('Too many');
+  });
+
   it('shows orders only to the logged-in seller', () => {
     expect(server.call('getSellerData', { token: '' }).loginRequired).toBe(true);
     expect(server.call('logIn', { password: 'wrong' }).error).toBeTruthy();
