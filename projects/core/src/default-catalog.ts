@@ -14,7 +14,7 @@ export const DEFAULT_CATALOG: Catalog = {
       name: 'Set A',
       chineseName: '礼盒 A',
       description:
-        'Pineapple tarts (ball), chocolate cookies, chicken floss rolls, crab stick crisps, Moon Heong dried pork and a bag',
+        'Pineapple tarts (ball), chocolate cookies, chicken floss rolls, crab stick crisps and Moon Heong dried pork',
       unit: 'set',
       price: 142,
       isPromoEligible: false,
@@ -25,7 +25,7 @@ export const DEFAULT_CATALOG: Catalog = {
       category: 'Gift sets',
       name: 'Set B',
       chineseName: '礼盒 B',
-      description: 'Flower-shaped pineapple tarts, almond crisp cookies and a bag',
+      description: 'Flower-shaped pineapple tarts and almond crisp cookies',
       unit: 'set',
       price: 58,
       isPromoEligible: false,
