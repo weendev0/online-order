@@ -46,6 +46,7 @@ export const SHEETS = {
   },
   promotion: { name: 'Promotion', headers: ['Packs', 'Price for the packs', 'Repeat'] },
   alerts: { name: 'Order alerts', headers: ['Email', 'Send'] },
+  payment: { name: 'Payment', headers: ['Pay with', 'Number', 'Name'] },
 } as const;
 
 const LOCK_WAIT_MS = 20_000;

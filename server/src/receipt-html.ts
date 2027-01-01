@@ -1,4 +1,4 @@
-import { Order, OrderLine, SetContents, lineSubtotal } from '../../projects/core/src';
+import { Order, OrderLine, PaymentAccount, SetContents, lineSubtotal } from '../../projects/core/src';
 import { Html, html } from './html';
 import { toRinggit } from './to-ringgit';
 
@@ -21,6 +21,8 @@ export interface ReceiptWording {
   readonly greeting: string;
   readonly label: string;
   readonly message: string;
+  /** Where to pay. Empty when the email should not ask for a payment. */
+  readonly payTo: readonly PaymentAccount[];
   /** Shown below the total. */
   readonly details: readonly Detail[];
   readonly footer: readonly string[];
@@ -92,6 +94,7 @@ export function createReceiptHtml(
                     </table>
                   </td>
                 </tr>
+                ${toPaymentRow(order, wording.payTo)}
                 <tr>
                   <td style="padding:0 24px 24px">
                     <table ${table} style="${DASHED};font-size:15px">
@@ -139,6 +142,28 @@ function toContents(unit: string, contents: readonly string[]): Html | readonly 
   if (contents.length === 0) return [];
   return html`<div style="padding-top:4px;font-size:14px;line-height:20px;color:${SOFT_INK}">
     Each ${unit} has:${contents.map((item) => html`<br />&bull; ${item}`)}
+  </div>`;
+}
+
+function toPaymentRow({ number, pricing }: Order, accounts: readonly PaymentAccount[]): Html | readonly Html[] {
+  if (accounts.length === 0) return [];
+  return html`<tr>
+    <td style="padding:4px 24px 20px">
+      <div style="padding:16px;background:#fdf0cd;border-radius:12px;font-size:15px;line-height:22px;text-align:center">
+        <div style="font-size:18px;font-weight:bold;color:${RED}">How to pay</div>
+        <div>Please pay <b>${toRinggit(pricing.total)}</b> to:</div>
+        ${accounts.map(toAccount)}
+        <div style="padding-top:10px">Use <b>${number}</b> as the payment reference.</div>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function toAccount({ method, number, name }: PaymentAccount): Html {
+  return html`<div style="padding-top:10px">
+    ${method}<br />
+    <b style="font-size:22px;line-height:30px">${number}</b><br />
+    ${name}
   </div>`;
 }
 

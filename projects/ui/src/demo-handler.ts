@@ -89,6 +89,10 @@ class DemoSettingsStore implements SettingsStore {
   setOrderAlerts(alerts: OrderAlerts): void {
     saveValue(ORDER_ALERTS_KEY, alerts);
   }
+
+  getPaymentAccounts() {
+    return [{ method: 'DuitNow (sample)', number: '012-000 0000', name: 'Sample name' }];
+  }
 }
 
 function createSampleOrders(): Order[] {

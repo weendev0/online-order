@@ -496,9 +496,10 @@ var OnlineOrder = (() => {
     /** Emails after saving, so a slow or failed email never blocks or loses an order. */
     placeOrder(input) {
       const { order, isNew } = this.saveNewOrder(input);
-      const isEmailSent = order.customer.email !== "" && this.notifier.sendSummary(order);
+      const paymentAccounts = this.settings.getPaymentAccounts();
+      const isEmailSent = order.customer.email !== "" && this.notifier.sendSummary(order, paymentAccounts);
       if (isNew) this.alertSellers(order);
-      return { ...order, isEmailSent };
+      return { ...order, isEmailSent, paymentAccounts };
     }
     alertSellers(order) {
       const { isOn, emails } = this.settings.getOrderAlerts();
@@ -554,7 +555,8 @@ var OnlineOrder = (() => {
       this.requireSeller(token);
       const order = this.findOrder(number);
       if (order.customer.email === "") throw new UserError("This order has no email. Please add one first.");
-      if (!this.notifier.sendSummary(order)) throw new UserError("The receipt was not sent. Please try again later.");
+      if (!this.notifier.sendSummary(order, this.settings.getPaymentAccounts()))
+        throw new UserError("The receipt was not sent. Please try again later.");
       return null;
     }
     setLastOrderDate(input) {
@@ -687,6 +689,7 @@ var OnlineOrder = (() => {
                     </table>
                   </td>
                 </tr>
+                ${toPaymentRow(order, wording.payTo)}
                 <tr>
                   <td style="padding:0 24px 24px">
                     <table ${table} style="${DASHED};font-size:15px">
@@ -734,6 +737,26 @@ var OnlineOrder = (() => {
     Each ${unit} has:${contents.map((item) => html`<br />&bull; ${item}`)}
   </div>`;
   }
+  function toPaymentRow({ number, pricing }, accounts) {
+    if (accounts.length === 0) return [];
+    return html`<tr>
+    <td style="padding:4px 24px 20px">
+      <div style="padding:16px;background:#fdf0cd;border-radius:12px;font-size:15px;line-height:22px;text-align:center">
+        <div style="font-size:18px;font-weight:bold;color:${RED}">How to pay</div>
+        <div>Please pay <b>${toRinggit(pricing.total)}</b> to:</div>
+        ${accounts.map(toAccount)}
+        <div style="padding-top:10px">Use <b>${number}</b> as the payment reference.</div>
+      </div>
+    </td>
+  </tr>`;
+  }
+  function toAccount({ method, number, name }) {
+    return html`<div style="padding-top:10px">
+    ${method}<br />
+    <b style="font-size:22px;line-height:30px">${number}</b><br />
+    ${name}
+  </div>`;
+  }
   function toTotalRow(label, amount, color) {
     return html`<tr>
     <td style="padding:10px 0 0;color:${color}">${label}</td>
@@ -759,12 +782,13 @@ var OnlineOrder = (() => {
   }
 
   // server/src/order-email.ts
-  function createReceipt(order, orderedAt, setContents) {
+  function createReceipt(order, orderedAt, setContents, paymentAccounts) {
     return createEmail(order, orderedAt, setContents, {
       subject: `新年快乐! Your order receipt ${order.number}`,
       greeting: `Happy New Year, ${order.customer.name}!`,
       label: "Order receipt",
       message: "Thank you, we got your order.",
+      payTo: order.isPaid ? [] : paymentAccounts,
       details: toDetails(order),
       footer: ["Wishing you and your family a prosperous new year.", "To change your order, please contact us."]
     });
@@ -776,6 +800,7 @@ var OnlineOrder = (() => {
       greeting: "You have a new order!",
       label: "New order",
       message: `From ${customer.name}`,
+      payTo: [],
       details: [...toDetails(order), ["Email", customer.email || "No email"]],
       footer: ["Open the seller app to prepare this order."]
     });
@@ -800,10 +825,20 @@ var OnlineOrder = (() => {
       ...pricing.discount > 0 ? [`Subtotal: ${toRinggit(pricing.subtotal)}`, `Promo discount: -${toRinggit(pricing.discount)}`] : [],
       `Total: ${toRinggit(pricing.total)}`,
       "",
+      ...toPaymentText(order, wording.payTo),
       ...wording.details.map(([label, value]) => `${label}: ${value}`),
       "",
       ...wording.footer
     ].join("\n");
+  }
+  function toPaymentText({ number, pricing }, accounts) {
+    if (accounts.length === 0) return [];
+    return [
+      `How to pay: please pay ${toRinggit(pricing.total)} to`,
+      ...accounts.map(({ method, number: accountNumber, name }) => `  ${method}: ${accountNumber} (${name})`),
+      `Use ${number} as the payment reference.`,
+      ""
+    ];
   }
   function toLineText(line, contents = []) {
     return [
@@ -822,17 +857,21 @@ var OnlineOrder = (() => {
     constructor(store) {
       __publicField(this, "store", store);
     }
-    sendSummary(order) {
-      return this.send(order, createReceipt, [order.customer.email]);
+    sendSummary(order, paymentAccounts) {
+      return this.send(
+        order,
+        [order.customer.email],
+        (orderedAt, setContents) => createReceipt(order, orderedAt, setContents, paymentAccounts)
+      );
     }
     alertSellers(order, emails) {
-      this.send(order, createOrderAlert, emails);
+      this.send(order, emails, (orderedAt, setContents) => createOrderAlert(order, orderedAt, setContents));
     }
     /** The order is already saved here, so a problem is only logged. */
-    send(order, createEmail2, recipients) {
+    send(order, recipients, createEmail2) {
       try {
         const orderedAt = Utilities.formatDate(new Date(order.createdAt), TIME_ZONE, "d MMM yyyy, h:mm a");
-        const email = createEmail2(order, orderedAt, findSetContents(this.store.getCatalog().products));
+        const email = createEmail2(orderedAt, findSetContents(this.store.getCatalog().products));
         MailApp.sendEmail({ to: recipients.join(","), name: SENDER_NAME, ...email });
         return true;
       } catch (error) {
@@ -923,7 +962,8 @@ var OnlineOrder = (() => {
       headers: ["ID (do not edit)", "Category", "Name", "Chinese name", "Description", "Unit", "Price", "Promo", "Photo"]
     },
     promotion: { name: "Promotion", headers: ["Packs", "Price for the packs", "Repeat"] },
-    alerts: { name: "Order alerts", headers: ["Email", "Send"] }
+    alerts: { name: "Order alerts", headers: ["Email", "Send"] },
+    payment: { name: "Payment", headers: ["Pay with", "Number", "Name"] }
   };
   var LOCK_WAIT_MS = 2e4;
   var SheetOrderStore = class {
@@ -1125,6 +1165,11 @@ var OnlineOrder = (() => {
       sheet.getRange(1, 1, 1, SHEETS.alerts.headers.length).setValues([[...SHEETS.alerts.headers]]);
       const [firstEmail = "", ...otherEmails] = emails;
       replaceRows(sheet, [[text(firstEmail), isOn ? "Yes" : "No"], ...otherEmails.map((email) => [text(email), ""])]);
+    }
+    /** One account in each row. Empty when the sheet is missing, so it can never stop an order. */
+    getPaymentAccounts() {
+      const sheet = this.spreadsheet.getSheetByName(SHEETS.payment.name);
+      return (sheet ? readRows(sheet) : []).map((row) => row.map((cell) => String(cell).trim())).map(([method = "", number = "", name = ""]) => ({ method, number, name })).filter(({ number }) => number !== "");
     }
     alertsSheet() {
       return this.spreadsheet.getSheetByName(SHEETS.alerts.name);

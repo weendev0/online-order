@@ -1,12 +1,13 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { PlacedOrder } from '@core';
 import { OrderDetails } from './order-details';
+import { PaymentInfo } from './payment-info';
 import { RedPacket } from './red-packet';
 
 /** Thanks the customer and shows the order that was just sent. */
 @Component({
   selector: 'app-confirmed-page',
-  imports: [OrderDetails, RedPacket],
+  imports: [OrderDetails, PaymentInfo, RedPacket],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="screen">
@@ -24,6 +25,14 @@ import { RedPacket } from './red-packet';
         }
         <p>Contact us to change your order.</p>
       </header>
+      @if (paymentAccounts().length > 0) {
+        <app-payment-info
+          class="card"
+          [amount]="order().pricing.total"
+          [accounts]="paymentAccounts()"
+          [reference]="order().number"
+        />
+      }
       <app-order-details class="card" [pricing]="order().pricing" [customer]="order().customer" />
       <button type="button" class="button quiet" (click)="orderAgain.emit()">Make another order</button>
     </div>
@@ -38,4 +47,6 @@ import { RedPacket } from './red-packet';
 export class ConfirmedPage {
   readonly order = input.required<PlacedOrder>();
   readonly orderAgain = output();
+  /** A server older than this app sends no accounts. */
+  protected readonly paymentAccounts = computed(() => this.order().paymentAccounts ?? []);
 }

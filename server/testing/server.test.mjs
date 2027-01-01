@@ -104,6 +104,41 @@ describe('order service', () => {
     expect(htmlBody).not.toContain('<a ');
   });
 
+  describe('telling the customer how to pay', () => {
+    const account = { method: "Touch 'n Go or DuitNow", number: '0120000000', name: 'Mei <Ling>' };
+    beforeEach(() => server.sheets.get('Payment').rows.push([account.method, account.number, account.name]));
+
+    it('shows the account after ordering and in the receipt', () => {
+      expect(server.call('placeOrder', order()).result.paymentAccounts).toEqual([account]);
+      const { body, htmlBody } = server.emails[0];
+      expect(body).toContain("Touch 'n Go or DuitNow: 0120000000 (Mei <Ling>)");
+      expect(body).toContain('Use CNY-0001 as the payment reference.');
+      for (const text of ['How to pay', '0120000000', 'Mei &lt;Ling&gt;']) expect(htmlBody).toContain(text);
+    });
+
+    it('uses every row and skips rows without a number', () => {
+      server.sheets.get('Payment').rows.push(['Cash', '', ''], ['Bank', '123', 'Mei']);
+      const { paymentAccounts } = server.call('placeOrder', order()).result;
+      expect(paymentAccounts.map(({ method }) => method)).toEqual([account.method, 'Bank']);
+    });
+
+    it('does not ask for a payment in a paid receipt or a seller alert', () => {
+      const token = logIn();
+      server.call('setOrderAlerts', { token, orderAlerts: { isOn: true, emails: ['a@example.com'] } });
+      server.call('placeOrder', order());
+      const { items } = order();
+      server.call('updateOrder', { token, number: 'CNY-0001', customer, items, status: 'New', isPaid: true });
+      server.call('resendReceipt', { token, number: 'CNY-0001' });
+      expect(server.emails.map(({ body }) => body.includes('How to pay'))).toEqual([true, false, false]);
+    });
+
+    it('never stops an order when the sheet is missing', () => {
+      server.sheets.delete('Payment');
+      expect(server.call('placeOrder', order()).result).toMatchObject({ isEmailSent: true, paymentAccounts: [] });
+      expect(server.emails[0].htmlBody).not.toContain('How to pay');
+    });
+  });
+
   describe('alerting the sellers about a new order', () => {
     const setAlerts = (orderAlerts, token = logIn()) => server.call('setOrderAlerts', { token, orderAlerts });
     const addSellers = (...emails) => setAlerts({ isOn: true, emails });

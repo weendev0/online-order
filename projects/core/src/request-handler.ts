@@ -88,9 +88,10 @@ export class RequestHandler {
   /** Emails after saving, so a slow or failed email never blocks or loses an order. */
   private placeOrder(input: PlaceOrderInput): PlacedOrder {
     const { order, isNew } = this.saveNewOrder(input);
-    const isEmailSent = order.customer.email !== '' && this.notifier.sendSummary(order);
+    const paymentAccounts = this.settings.getPaymentAccounts();
+    const isEmailSent = order.customer.email !== '' && this.notifier.sendSummary(order, paymentAccounts);
     if (isNew) this.alertSellers(order);
-    return { ...order, isEmailSent };
+    return { ...order, isEmailSent, paymentAccounts };
   }
 
   private alertSellers(order: Order): void {
@@ -155,7 +156,8 @@ export class RequestHandler {
     this.requireSeller(token);
     const order = this.findOrder(number);
     if (order.customer.email === '') throw new UserError('This order has no email. Please add one first.');
-    if (!this.notifier.sendSummary(order)) throw new UserError('The receipt was not sent. Please try again later.');
+    if (!this.notifier.sendSummary(order, this.settings.getPaymentAccounts()))
+      throw new UserError('The receipt was not sent. Please try again later.');
     return null;
   }
 

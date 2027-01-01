@@ -7,6 +7,7 @@ export * from './order-rules';
 export * from './order-search';
 export * from './order-summary';
 export * from './order-window';
+export * from './payment-account';
 export * from './ports';
 export * from './pricing';
 export * from './request-handler';

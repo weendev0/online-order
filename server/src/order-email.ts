@@ -1,4 +1,4 @@
-import { Order, OrderLine, SetContents, lineSubtotal } from '../../projects/core/src';
+import { Order, OrderLine, PaymentAccount, SetContents, lineSubtotal } from '../../projects/core/src';
 import { ReceiptWording, createReceiptHtml, toDetails } from './receipt-html';
 import { toRinggit } from './to-ringgit';
 
@@ -13,13 +13,19 @@ export interface OrderEmail {
   readonly htmlBody: string;
 }
 
-/** The customer's receipt. */
-export function createReceipt(order: Order, orderedAt: string, setContents: SetContents): OrderEmail {
+/** The customer's receipt. It says how to pay until the order is paid. */
+export function createReceipt(
+  order: Order,
+  orderedAt: string,
+  setContents: SetContents,
+  paymentAccounts: readonly PaymentAccount[],
+): OrderEmail {
   return createEmail(order, orderedAt, setContents, {
     subject: `新年快乐! Your order receipt ${order.number}`,
     greeting: `Happy New Year, ${order.customer.name}!`,
     label: 'Order receipt',
     message: 'Thank you, we got your order.',
+    payTo: order.isPaid ? [] : paymentAccounts,
     details: toDetails(order),
     footer: ['Wishing you and your family a prosperous new year.', 'To change your order, please contact us.'],
   });
@@ -33,6 +39,7 @@ export function createOrderAlert(order: Order, orderedAt: string, setContents: S
     greeting: 'You have a new order!',
     label: 'New order',
     message: `From ${customer.name}`,
+    payTo: [],
     details: [...toDetails(order), ['Email', customer.email || 'No email']],
     footer: ['Open the seller app to prepare this order.'],
   });
@@ -61,10 +68,21 @@ function createPlainText(order: Order, orderedAt: string, setContents: SetConten
       : []),
     `Total: ${toRinggit(pricing.total)}`,
     '',
+    ...toPaymentText(order, wording.payTo),
     ...wording.details.map(([label, value]) => `${label}: ${value}`),
     '',
     ...wording.footer,
   ].join('\n');
+}
+
+function toPaymentText({ number, pricing }: Order, accounts: readonly PaymentAccount[]): string[] {
+  if (accounts.length === 0) return [];
+  return [
+    `How to pay: please pay ${toRinggit(pricing.total)} to`,
+    ...accounts.map(({ method, number: accountNumber, name }) => `  ${method}: ${accountNumber} (${name})`),
+    `Use ${number} as the payment reference.`,
+    '',
+  ];
 }
 
 function toLineText(line: OrderLine, contents: readonly string[] = []): string[] {

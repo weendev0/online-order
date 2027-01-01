@@ -1,3 +1,5 @@
+import { PaymentAccount } from './payment-account';
+
 export const FULFILMENT_METHODS = ['Pickup', 'Delivery'] as const;
 export type FulfilmentMethod = (typeof FULFILMENT_METHODS)[number];
 
@@ -48,4 +50,5 @@ export interface Order {
 
 export interface PlacedOrder extends Order {
   readonly isEmailSent: boolean;
+  readonly paymentAccounts: readonly PaymentAccount[];
 }
