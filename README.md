@@ -3,7 +3,8 @@
 Two phone apps for New Year orders, free to run:
 
 - **Customer app:** pick items into a gift tray, edit, check the summary, confirm.
-- **Seller app:** see orders and totals, move each order to its next step, edit, download Excel.
+- **Email:** each customer gets a summary of their order.
+- **Seller app:** see orders and totals, find an order by email or phone number, move each order to its next step, edit, download Excel.
 
 Both are Angular 21 Progressive Web Apps on GitHub Pages. Orders are saved in your own Google Sheet through Google Apps Script.
 
@@ -44,6 +45,8 @@ On an iPhone, open the address in Safari, then tap **Share > Add to Home Screen*
 - **Change the promo:** edit the **Promotion** sheet. Repeat = Yes gives the offer again for every 3 packs.
 - **Change orders in the seller app**, not in the sheet. "Order items" and "To prepare" are rebuilt after each change.
 - **Excel:** in the seller app, open **More > Download Excel**, or use **File > Download** in Google Sheets.
+- **Emails:** summaries are sent from the Google account that owns the script. A free account can send to about 100 people a day;
+  after that, orders are still saved and the customer is asked to take a screenshot.
 - **New photo:** put it in `projects/customer/public/products` and write `products/<file name>` in the Photo column.
 
 ## Code
@@ -66,3 +69,4 @@ npm test               # server and price rules
 
 After changing the server or the price rules, paste the new `server/Code.gs` into Apps Script, then use
 **Deploy > Manage deployments > Edit > New version**, so the address stays the same.
+If the update adds a sheet column or needs a new Google permission, run `setup` again before deploying. It keeps your orders.

@@ -39,6 +39,7 @@ import { RinggitPipe } from '@ui';
       <address>
         <strong class="user-text">{{ customer.name }}</strong>
         <span>{{ customer.phone }}</span>
+        <span class="user-text">{{ customer.email }}</span>
         <span>{{ customer.fulfilment }}</span>
         @if (customer.fulfilment === 'Delivery') {
           <span class="user-text">{{ customer.address || 'Address to be confirmed' }}</span>

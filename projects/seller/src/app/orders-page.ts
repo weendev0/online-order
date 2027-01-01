@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
-import { ORDER_STATUSES, Order, OrderStatus } from '@core';
+import { ORDER_STATUSES, Order, OrderStatus, matchesSearch } from '@core';
 import { RinggitPipe } from '@ui';
 import { OrderCard } from './order-card';
 import { SellerStore } from './seller-store';
@@ -41,7 +41,7 @@ import { SellerStore } from './seller-store';
         ><input
           #search
           type="search"
-          placeholder="Find a name, phone or order no."
+          placeholder="Find by email, phone, name or order no."
           aria-label="Search orders"
           (input)="searchText.set(search.value)"
       /></label>
@@ -149,11 +149,9 @@ export class OrdersPage {
 
   /** A search looks through every status, so an order is always found. */
   protected readonly visibleOrders = computed(() => {
-    const text = this.searchText().trim().toLowerCase();
-    return (this.store.orders() ?? []).filter(({ number, status, customer }) =>
-      text
-        ? `${number} ${customer.name} ${customer.phone}`.toLowerCase().includes(text)
-        : status === this.selectedStatus(),
+    const text = this.searchText().trim();
+    return (this.store.orders() ?? []).filter((order) =>
+      text ? matchesSearch(order, text) : order.status === this.selectedStatus(),
     );
   });
   protected readonly emptyMessage = computed(() => {

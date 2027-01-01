@@ -3,6 +3,8 @@ import { UserError } from './user-error';
 
 export const MAX_NAME_LENGTH = 100;
 export const MAX_PHONE_LENGTH = 20;
+/** The longest address that email allows. */
+export const MAX_EMAIL_LENGTH = 254;
 export const MAX_TEXT_LENGTH = 300;
 
 export function isValidPhone(phone: string): boolean {
@@ -10,17 +12,25 @@ export function isValidPhone(phone: string): boolean {
   return /^[\d+\- ]+$/.test(phone) && digits >= 8 && digits <= 15;
 }
 
+/** Allows one address only: a comma or space could add more receivers. */
+export function isValidEmail(email: string): boolean {
+  return /^[^\s@,;:<>()"]+@[^\s@,;:<>()"]+\.[^\s@,;:<>()"]+$/.test(email);
+}
+
 /** Returns clean details, or throws a message the user can act on. */
 export function validateCustomer(input: CustomerDetails): CustomerDetails {
   const name = clean(input.name, 'Name', MAX_NAME_LENGTH);
   const phone = clean(input.phone, 'Phone number', MAX_PHONE_LENGTH);
+  const email = clean(input.email, 'Email', MAX_EMAIL_LENGTH);
   if (!name) throw new UserError('Please enter a name.');
   if (!isValidPhone(phone)) throw new UserError('Please enter a valid phone number, such as 012-345 6789.');
+  if (email && !isValidEmail(email)) throw new UserError('Please enter a valid email, such as name@example.com.');
   if (!FULFILMENT_METHODS.includes(input.fulfilment)) throw new UserError('Please choose pickup or delivery.');
 
   return {
     name,
     phone,
+    email,
     fulfilment: input.fulfilment,
     address: input.fulfilment === 'Delivery' ? clean(input.address, 'Address', MAX_TEXT_LENGTH) : '',
     notes: clean(input.notes, 'Notes', MAX_TEXT_LENGTH),

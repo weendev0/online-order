@@ -1,4 +1,5 @@
 import { Action, DEFAULT_CATALOG, LoginRequiredError, RequestHandler, UserError } from '../../projects/core/src';
+import { MailOrderNotifier } from './mail-order-notifier';
 import { PASSWORD_PROPERTY, ScriptSellerSessions } from './script-seller-sessions';
 import { Cell, replaceRows } from './sheet-helpers';
 import { SHEETS, SheetOrderStore, toProductRow } from './sheet-order-store';
@@ -9,20 +10,20 @@ const RATE_WINDOW_SECONDS = 600;
 /** Most requests of one kind in ten minutes, for all visitors together. */
 const RATE_LIMITS: Partial<Record<Action, number>> = { logIn: 20, placeOrder: 100 };
 
-/** Run once by hand: creates the sheets, the starting items and the seller password. Safe to run again. */
+/** Run by hand once, and after an update that adds a column. Keeps the existing rows and the seller password. */
 export function setup(): void {
   const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
   spreadsheet.setSpreadsheetTimeZone(TIME_ZONE);
 
   for (const { name, headers } of Object.values(SHEETS)) {
-    if (spreadsheet.getSheetByName(name)) continue;
-    const sheet = spreadsheet.insertSheet(name);
+    const existingSheet = spreadsheet.getSheetByName(name);
+    const sheet = existingSheet ?? spreadsheet.insertSheet(name);
     sheet
       .getRange(1, 1, 1, headers.length)
       .setValues([[...headers]])
       .setFontWeight('bold');
     sheet.setFrozenRows(1);
-    replaceRows(sheet, startingRows(name));
+    if (!existingSheet) replaceRows(sheet, startingRows(name));
   }
 
   const properties = PropertiesService.getScriptProperties();
@@ -61,6 +62,7 @@ function createHandler(): RequestHandler {
   return new RequestHandler(
     new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
     new ScriptSellerSessions(properties, excelUrl),
+    new MailOrderNotifier(),
     () => new Date(),
   );
 }

@@ -309,20 +309,27 @@ var OnlineOrder = (() => {
   // projects/core/src/order-rules.ts
   var MAX_NAME_LENGTH = 100;
   var MAX_PHONE_LENGTH = 20;
+  var MAX_EMAIL_LENGTH = 254;
   var MAX_TEXT_LENGTH = 300;
   function isValidPhone(phone) {
     const digits = phone.replace(/\D/g, "").length;
     return /^[\d+\- ]+$/.test(phone) && digits >= 8 && digits <= 15;
   }
+  function isValidEmail(email) {
+    return /^[^\s@,;:<>()"]+@[^\s@,;:<>()"]+\.[^\s@,;:<>()"]+$/.test(email);
+  }
   function validateCustomer(input) {
     const name = clean(input.name, "Name", MAX_NAME_LENGTH);
     const phone = clean(input.phone, "Phone number", MAX_PHONE_LENGTH);
+    const email = clean(input.email, "Email", MAX_EMAIL_LENGTH);
     if (!name) throw new UserError("Please enter a name.");
     if (!isValidPhone(phone)) throw new UserError("Please enter a valid phone number, such as 012-345 6789.");
+    if (email && !isValidEmail(email)) throw new UserError("Please enter a valid email, such as name@example.com.");
     if (!FULFILMENT_METHODS.includes(input.fulfilment)) throw new UserError("Please choose pickup or delivery.");
     return {
       name,
       phone,
+      email,
       fulfilment: input.fulfilment,
       address: input.fulfilment === "Delivery" ? clean(input.address, "Address", MAX_TEXT_LENGTH) : "",
       notes: clean(input.notes, "Notes", MAX_TEXT_LENGTH)
@@ -426,9 +433,10 @@ var OnlineOrder = (() => {
 
   // projects/core/src/request-handler.ts
   var RequestHandler = class {
-    constructor(store, sessions, now) {
+    constructor(store, sessions, notifier, now) {
       __publicField(this, "store", store);
       __publicField(this, "sessions", sessions);
+      __publicField(this, "notifier", notifier);
       __publicField(this, "now", now);
       __publicField(this, "useCases", {
         getCatalog: () => this.store.getCatalog(),
@@ -449,7 +457,12 @@ var OnlineOrder = (() => {
       if (!Object.prototype.hasOwnProperty.call(this.useCases, action)) throw new UserError("Unknown request.");
       return this.useCases[action](input);
     }
+    /** Emails after saving, so a slow or failed email never blocks or loses an order. */
     placeOrder(input) {
+      const order = this.saveNewOrder(input);
+      return { ...order, isEmailSent: order.customer.email !== "" && this.notifier.sendSummary(order) };
+    }
+    saveNewOrder(input) {
       if (!/^[\da-f-]{36}$/.test(String(input.requestId))) throw new UserError("Please refresh the app and try again.");
       const customer = validateCustomer(input.customer);
       return this.store.runExclusively(() => {
@@ -504,6 +517,48 @@ var OnlineOrder = (() => {
     const highest = Math.max(0, ...orders.map((order) => Number(order.number.split("-")[1]) || 0));
     return `CNY-${String(highest + 1).padStart(4, "0")}`;
   }
+
+  // server/src/order-email.ts
+  function createOrderEmail({ number, customer, pricing }) {
+    const body = [
+      `Hi ${customer.name},`,
+      "",
+      `Thank you, we got your order ${number}.`,
+      "",
+      ...pricing.lines.map(
+        (line) => `${line.productName}
+  ${line.quantity} x ${toRinggit(line.unitPrice)} = ${toRinggit(lineSubtotal(line))}`
+      ),
+      "",
+      ...pricing.discount > 0 ? [`Subtotal: ${toRinggit(pricing.subtotal)}`, `Promo discount: -${toRinggit(pricing.discount)}`] : [],
+      `Total: ${toRinggit(pricing.total)}`,
+      "",
+      `Phone: ${customer.phone}`,
+      `Method: ${customer.fulfilment}`,
+      ...customer.fulfilment === "Delivery" ? [`Address: ${customer.address || "To be confirmed"}`] : [],
+      ...customer.notes ? [`Notes: ${customer.notes}`] : [],
+      "",
+      "To change your order, please contact us."
+    ].join("\n");
+    return { subject: `Your New Year order ${number}`, body };
+  }
+  function toRinggit(amount) {
+    return `RM${amount.toFixed(2)}`;
+  }
+
+  // server/src/mail-order-notifier.ts
+  var SENDER_NAME = "New Year Orders";
+  var MailOrderNotifier = class {
+    sendSummary(order) {
+      try {
+        MailApp.sendEmail({ to: order.customer.email, name: SENDER_NAME, ...createOrderEmail(order) });
+        return true;
+      } catch (error) {
+        console.error(`Could not email the summary of ${order.number}`, error);
+        return false;
+      }
+    }
+  };
 
   // server/src/script-seller-sessions.ts
   var PASSWORD_PROPERTY = "SELLER_PASSWORD";
@@ -568,7 +623,9 @@ var OnlineOrder = (() => {
         "Status",
         "Paid",
         "Request ID",
-        "Items (do not edit)"
+        "Items (do not edit)",
+        // Added later, so it comes last: older rows keep their columns.
+        "Email"
       ]
     },
     items: {
@@ -657,15 +714,33 @@ var OnlineOrder = (() => {
       order.status,
       order.isPaid ? "Yes" : "No",
       text(order.requestId),
-      text(JSON.stringify(pricing.lines))
+      text(JSON.stringify(pricing.lines)),
+      text(customer.email)
     ];
   }
   function toOrder(row) {
     var _a, _b;
-    const [number, date, name, phone, method, address, notes, subtotal, discount, total, status, paid, requestId, lines] = row;
+    const [
+      number,
+      date,
+      name,
+      phone,
+      method,
+      address,
+      notes,
+      subtotal,
+      discount,
+      total,
+      status,
+      paid,
+      requestId,
+      lines,
+      email
+    ] = row;
     const customer = {
       name: String(name),
       phone: String(phone),
+      email: String(email != null ? email : ""),
       fulfilment: (_a = FULFILMENT_METHODS.find((option) => option === method)) != null ? _a : "Pickup",
       address: String(address),
       notes: String(notes)
@@ -745,11 +820,11 @@ var OnlineOrder = (() => {
     const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
     spreadsheet.setSpreadsheetTimeZone(TIME_ZONE);
     for (const { name, headers } of Object.values(SHEETS)) {
-      if (spreadsheet.getSheetByName(name)) continue;
-      const sheet = spreadsheet.insertSheet(name);
+      const existingSheet = spreadsheet.getSheetByName(name);
+      const sheet = existingSheet != null ? existingSheet : spreadsheet.insertSheet(name);
       sheet.getRange(1, 1, 1, headers.length).setValues([[...headers]]).setFontWeight("bold");
       sheet.setFrozenRows(1);
-      replaceRows(sheet, startingRows(name));
+      if (!existingSheet) replaceRows(sheet, startingRows(name));
     }
     const properties = PropertiesService.getScriptProperties();
     properties.setProperty(SPREADSHEET_PROPERTY, spreadsheet.getId());
@@ -782,6 +857,7 @@ var OnlineOrder = (() => {
     return new RequestHandler(
       new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
       new ScriptSellerSessions(properties, excelUrl),
+      new MailOrderNotifier(),
       () => /* @__PURE__ */ new Date()
     );
   }

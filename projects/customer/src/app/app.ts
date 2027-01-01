@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { Order } from '@core';
+import { PlacedOrder } from '@core';
 import { Tab, TabBar, TopBanners } from '@ui';
 import { ConfirmedPage } from './confirmed-page';
 import { ItemsPage } from './items-page';
@@ -41,7 +41,7 @@ export class App {
   private readonly draft = inject(OrderDraft);
 
   protected readonly page = signal<Page>('items');
-  protected readonly confirmedOrder = signal<Order | null>(null);
+  protected readonly confirmedOrder = signal<PlacedOrder | null>(null);
   protected readonly selectedTab = computed<TabId>(() => (this.page() === 'items' ? 'items' : 'my-order'));
   protected readonly tabs = computed<Tab<TabId>[]>(() => [
     { id: 'items', label: 'Items', icon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
@@ -58,7 +58,7 @@ export class App {
     window.scrollTo({ top: 0 });
   }
 
-  protected finish(order: Order): void {
+  protected finish(order: PlacedOrder): void {
     this.draft.clearItems();
     this.confirmedOrder.set(order);
     this.open('confirmed');

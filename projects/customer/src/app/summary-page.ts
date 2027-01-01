@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, output, signal } from '@angular/core';
-import { Order } from '@core';
+import { PlacedOrder } from '@core';
 import { Backend, toMessage } from '@ui';
 import { createRequestId } from './create-request-id';
 import { OrderDetails } from './order-details';
@@ -39,7 +39,7 @@ import { OrderDraft } from './order-draft';
 })
 export class SummaryPage {
   readonly edit = output();
-  readonly confirmed = output<Order>();
+  readonly confirmed = output<PlacedOrder>();
 
   private readonly backend = inject(Backend);
   // One id per visit to this page: trying again is safe, and a changed order gets a new id.

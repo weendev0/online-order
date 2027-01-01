@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { Order } from '@core';
+import { PlacedOrder } from '@core';
 import { OrderDetails } from './order-details';
 import { RedPacket } from './red-packet';
 
@@ -13,14 +13,29 @@ import { RedPacket } from './red-packet';
       <header role="status">
         <h1>Thank you, we got your order</h1>
         <app-red-packet [orderNumber]="order().number" />
-        <p>Please take a screenshot to keep a copy. Contact us to change your order.</p>
+        @if (order().isEmailSent) {
+          <p>
+            Please check your email. We sent your order summary to
+            <strong class="user-text">{{ order().customer.email }}</strong>. If you cannot find it, look in your spam
+            folder.
+          </p>
+        } @else {
+          <p>We could not email your summary. Your order is saved, so please take a screenshot to keep a copy.</p>
+        }
+        <p>Contact us to change your order.</p>
       </header>
       <app-order-details class="card" [pricing]="order().pricing" [customer]="order().customer" />
       <button type="button" class="button quiet" (click)="orderAgain.emit()">Make another order</button>
     </div>
   `,
+  styles: `
+    header {
+      display: grid;
+      gap: 10px;
+    }
+  `,
 })
 export class ConfirmedPage {
-  readonly order = input.required<Order>();
+  readonly order = input.required<PlacedOrder>();
   readonly orderAgain = output();
 }

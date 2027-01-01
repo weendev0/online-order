@@ -59,6 +59,21 @@ import { OrderDraft } from './order-draft';
               <small class="field-error">Please enter a valid phone number.</small>
             }
           </label>
+          <label class="field">
+            Email
+            <input
+              formControlName="email"
+              type="email"
+              autocomplete="email"
+              maxlength="254"
+              placeholder="name@example.com"
+            />
+            @if (showError('email')) {
+              <small class="field-error">Please enter a valid email.</small>
+            } @else {
+              <small>We will send your order summary here.</small>
+            }
+          </label>
           <fieldset>
             <legend>How would you like to get it?</legend>
             <label><input type="radio" formControlName="fulfilment" value="Pickup" /> Pickup</label>
@@ -160,7 +175,7 @@ export class MyOrderPage {
   protected readonly draft = inject(OrderDraft);
   protected readonly form = this.draft.customerForm;
 
-  protected showError(field: 'name' | 'phone'): boolean {
+  protected showError(field: 'name' | 'phone' | 'email'): boolean {
     const control = this.form.controls[field];
     return control.invalid && control.touched;
   }

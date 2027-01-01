@@ -2,6 +2,7 @@ export * from './catalog';
 export * from './default-catalog';
 export * from './order';
 export * from './order-rules';
+export * from './order-search';
 export * from './order-summary';
 export * from './ports';
 export * from './pricing';

@@ -2,7 +2,14 @@ import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { loadServer } from './fake-google.mjs';
 
-const customer = { name: 'Mei', phone: '0123456789', fulfilment: 'Delivery', address: '', notes: '' };
+const customer = {
+  name: 'Mei',
+  phone: '0123456789',
+  email: 'mei@example.com',
+  fulfilment: 'Delivery',
+  address: '',
+  notes: '',
+};
 const order = (changes = {}) => ({
   requestId: randomUUID(),
   customer,
@@ -55,10 +62,50 @@ describe('order service', () => {
     ['no items', { items: [] }],
     ['a negative quantity', { items: [{ productId: 'set-b', quantity: -1 }] }],
     ['an unknown item', { items: [{ productId: 'nothing', quantity: 1 }] }],
+    ['two emails', { customer: { ...customer, email: 'a@example.com,b@example.com' } }],
     ['a bad phone number', { customer: { ...customer, phone: 'abc' } }],
   ])('refuses %s', (_, changes) => {
     expect(server.call('placeOrder', order(changes)).error).toBeTruthy();
     expect(server.sheets.get('Orders').rows).toHaveLength(1);
+  });
+
+  it('emails the summary to the customer', () => {
+    const items = [{ productId: 'premium-pork-500', quantity: 3 }];
+    const placed = server.call('placeOrder', order({ items, expectedTotal: 149 })).result;
+
+    expect(placed.isEmailSent).toBe(true);
+    expect(server.emails).toHaveLength(1);
+    expect(server.emails[0]).toMatchObject({ to: 'mei@example.com', subject: 'Your New Year order CNY-0001' });
+    expect(server.emails[0].body).toContain('3 x RM53.00 = RM159.00');
+    expect(server.emails[0].body).toContain('Promo discount: -RM10.00');
+    expect(server.emails[0].body).toContain('Total: RM149.00');
+  });
+
+  it('keeps the order when the email cannot be sent', () => {
+    server.emails.isFull = true;
+    const placed = server.call('placeOrder', order()).result;
+    expect(placed).toMatchObject({ number: 'CNY-0001', isEmailSent: false });
+    expect(server.sheets.get('Orders').rows).toHaveLength(2);
+  });
+
+  it('accepts orders from an app version that does not ask for an email yet', () => {
+    const { email, ...olderCustomer } = customer;
+    expect(server.call('placeOrder', order({ customer: olderCustomer })).result.isEmailSent).toBe(false);
+    expect(server.emails).toHaveLength(0);
+  });
+
+  it('adds the email column to an older sheet and still reads its orders', () => {
+    server.call('placeOrder', order());
+    const { rows } = server.sheets.get('Orders');
+    rows.forEach((row) => row.splice(14));
+    expect(server.call('getSellerData', { token: logIn() }).result.orders[0].customer.email).toBe('');
+    server.setup();
+    expect(rows[0][14]).toBe('Email');
+    expect(rows[1][0]).toBe('CNY-0001');
+  });
+
+  it('no longer lets anyone look up orders by phone number', () => {
+    expect(server.call('findOrders', { phone: '0123456789' }).error).toBe('Unknown request.');
   });
 
   it('shows orders only to the logged-in seller', () => {

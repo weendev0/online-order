@@ -5,11 +5,13 @@ import {
   Catalog,
   CustomerDetails,
   FulfilmentMethod,
+  MAX_EMAIL_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PHONE_LENGTH,
   MAX_QUANTITY,
   MAX_TEXT_LENGTH,
   OrderItem,
+  isValidEmail,
   isValidPhone,
   priceItems,
 } from '@core';
@@ -48,6 +50,13 @@ export class OrderDraft {
       [
         Validators.maxLength(MAX_PHONE_LENGTH),
         (control: { value: string }) => (isValidPhone(control.value.trim()) ? null : { phone: true }),
+      ],
+    ],
+    email: [
+      '',
+      [
+        Validators.maxLength(MAX_EMAIL_LENGTH),
+        (control: { value: string }) => (isValidEmail(control.value.trim()) ? null : { email: true }),
       ],
     ],
     fulfilment: ['Pickup' as FulfilmentMethod],
@@ -90,7 +99,7 @@ export class OrderDraft {
     return this.customerForm.getRawValue();
   }
 
-  /** Name and phone stay filled in, which helps when ordering again. */
+  /** Name, phone and email stay filled in, which helps when ordering again. */
   clearItems(): void {
     this.quantities.set({});
     this.customerForm.controls.notes.reset();

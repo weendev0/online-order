@@ -44,6 +44,10 @@ interface EditableItem extends OrderItem {
         <label class="field">Name <input formControlName="name" maxlength="100" /></label>
         <label class="field">Phone number <input formControlName="phone" type="tel" maxlength="20" /></label>
         <label class="field"
+          ><span>Email <small>(optional)</small></span
+          ><input formControlName="email" type="email" maxlength="254"
+        /></label>
+        <label class="field"
           >Method
           <select formControlName="fulfilment">
             <option>Pickup</option>
@@ -91,6 +95,7 @@ export class EditOrderPage implements OnInit {
   protected readonly form = inject(NonNullableFormBuilder).group({
     name: '',
     phone: '',
+    email: '',
     fulfilment: 'Pickup' as Order['customer']['fulfilment'],
     address: '',
     notes: '',
@@ -102,7 +107,7 @@ export class EditOrderPage implements OnInit {
 
   ngOnInit(): void {
     const { customer, pricing } = this.order();
-    this.form.setValue({ ...customer });
+    this.form.patchValue(customer);
     this.items.set(
       pricing.lines.map(({ productId, productName, quantity }) => ({ productId, name: productName, quantity })),
     );

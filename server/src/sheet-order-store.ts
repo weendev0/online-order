@@ -31,6 +31,8 @@ export const SHEETS = {
       'Paid',
       'Request ID',
       'Items (do not edit)',
+      // Added later, so it comes last: older rows keep their columns.
+      'Email',
     ],
   },
   items: {
@@ -137,15 +139,32 @@ function toRow(order: Order): Cell[] {
     order.isPaid ? 'Yes' : 'No',
     text(order.requestId),
     text(JSON.stringify(pricing.lines)),
+    text(customer.email),
   ];
 }
 
 function toOrder(row: Cell[]): Order {
-  const [number, date, name, phone, method, address, notes, subtotal, discount, total, status, paid, requestId, lines] =
-    row;
+  const [
+    number,
+    date,
+    name,
+    phone,
+    method,
+    address,
+    notes,
+    subtotal,
+    discount,
+    total,
+    status,
+    paid,
+    requestId,
+    lines,
+    email,
+  ] = row;
   const customer: CustomerDetails = {
     name: String(name),
     phone: String(phone),
+    email: String(email ?? ''),
     fulfilment: FULFILMENT_METHODS.find((option) => option === method) ?? 'Pickup',
     address: String(address),
     notes: String(notes),

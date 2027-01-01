@@ -11,6 +11,11 @@ export interface OrderStore {
   runExclusively<T>(work: () => T): T;
 }
 
+export interface OrderNotifier {
+  /** Sends the customer a summary. Returns false when it could not be sent; the order itself is already saved. */
+  sendSummary(order: Order): boolean;
+}
+
 export interface SellerSessions {
   /** Returns a new token, or null when the password is wrong. */
   logIn(password: string): string | null;

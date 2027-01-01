@@ -1,4 +1,4 @@
-import { DEFAULT_CATALOG, Order, OrderStore, RequestHandler, SellerSessions, priceItems } from '@core';
+import { DEFAULT_CATALOG, Order, OrderNotifier, OrderStore, RequestHandler, SellerSessions, priceItems } from '@core';
 import { readSavedValue, saveValue } from './saved-value';
 
 const ORDERS_KEY = 'online-order-demo-orders';
@@ -51,6 +51,12 @@ class DemoSellerSessions implements SellerSessions {
   }
 }
 
+class DemoOrderNotifier implements OrderNotifier {
+  sendSummary(): boolean {
+    return false; // The demo never sends anything.
+  }
+}
+
 function createSampleOrders(): Order[] {
   const sample = (index: number, name: string, items: Parameters<typeof priceItems>[0], isPaid: boolean): Order => ({
     number: `CNY-000${index}`,
@@ -59,6 +65,7 @@ function createSampleOrders(): Order[] {
     customer: {
       name: `${name} (sample)`,
       phone: `012-000 000${index}`,
+      email: `sample${index}@example.com`,
       fulfilment: index === 2 ? 'Delivery' : 'Pickup',
       address: '',
       notes: '',
@@ -91,4 +98,9 @@ function createSampleOrders(): Order[] {
   ];
 }
 
-export const demoHandler = new RequestHandler(new DemoOrderStore(), new DemoSellerSessions(), () => new Date());
+export const demoHandler = new RequestHandler(
+  new DemoOrderStore(),
+  new DemoSellerSessions(),
+  new DemoOrderNotifier(),
+  () => new Date(),
+);

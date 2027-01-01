@@ -27,6 +27,8 @@ export interface OrderPricing {
 export interface CustomerDetails {
   readonly name: string;
   readonly phone: string;
+  /** Empty for older orders and when the seller removes it. */
+  readonly email: string;
   readonly fulfilment: FulfilmentMethod;
   readonly address: string;
   readonly notes: string;
@@ -42,4 +44,8 @@ export interface Order {
   readonly pricing: OrderPricing;
   readonly status: OrderStatus;
   readonly isPaid: boolean;
+}
+
+export interface PlacedOrder extends Order {
+  readonly isEmailSent: boolean;
 }

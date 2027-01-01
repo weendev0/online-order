@@ -32,6 +32,9 @@ import { NEXT_STEPS } from './order-steps';
           }
         </ul>
         <a [href]="phoneLink()">Call {{ order().customer.phone }}</a>
+        @if (order().customer.email) {
+          <p class="user-text">{{ order().customer.email }}</p>
+        }
         @if (order().customer.fulfilment === 'Delivery') {
           <p class="user-text">{{ order().customer.address || 'No address yet' }}</p>
         }

@@ -28,13 +28,7 @@
       "path": "./projects/customer/tsconfig.app.json"
     },
     {
-      "path": "./projects/customer/tsconfig.spec.json"
-    },
-    {
       "path": "./projects/seller/tsconfig.app.json"
-    },
-    {
-      "path": "./projects/seller/tsconfig.spec.json"
     }
   ]
 }

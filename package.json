@@ -8,7 +8,7 @@
     "build": "npm run build:server && ng build customer && ng build seller --base-href /seller/",
     "build:pages": "ng build customer --base-href /online-order/ && ng build seller --base-href /online-order/seller/",
     "build:server": "node tools/build-server.mjs",
-    "test": "npm run typecheck:server && npm run build:server && vitest run server/testing",
+    "test": "npm run typecheck:server && npm run build:server && vitest run server/testing projects/core/testing",
     "typecheck:server": "tsc -p server/tsconfig.json"
   },
   "private": true,

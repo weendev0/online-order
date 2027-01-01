@@ -1,7 +1,7 @@
 import { Catalog } from './catalog';
-import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus } from './order';
+import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus, PlacedOrder } from './order';
 import { validateCustomer } from './order-rules';
-import { OrderStore, SellerSessions } from './ports';
+import { OrderNotifier, OrderStore, SellerSessions } from './ports';
 import { priceItems } from './pricing';
 import { LoginRequiredError, UserError } from './user-error';
 
@@ -29,7 +29,7 @@ export interface SellerData {
 /** Every request the two apps can send: its input and its result. */
 export interface RequestMap {
   getCatalog: { input: Record<string, never>; result: Catalog };
-  placeOrder: { input: PlaceOrderInput; result: Order };
+  placeOrder: { input: PlaceOrderInput; result: PlacedOrder };
   logIn: { input: { password: string }; result: { token: string } };
   logOut: { input: { token: string }; result: null };
   getSellerData: { input: { token: string }; result: SellerData };
@@ -60,6 +60,7 @@ export class RequestHandler {
   constructor(
     private readonly store: OrderStore,
     private readonly sessions: SellerSessions,
+    private readonly notifier: OrderNotifier,
     private readonly now: () => Date,
   ) {}
 
@@ -68,7 +69,13 @@ export class RequestHandler {
     return this.useCases[action](input);
   }
 
-  private placeOrder(input: PlaceOrderInput): Order {
+  /** Emails after saving, so a slow or failed email never blocks or loses an order. */
+  private placeOrder(input: PlaceOrderInput): PlacedOrder {
+    const order = this.saveNewOrder(input);
+    return { ...order, isEmailSent: order.customer.email !== '' && this.notifier.sendSummary(order) };
+  }
+
+  private saveNewOrder(input: PlaceOrderInput): Order {
     if (!/^[\da-f-]{36}$/.test(String(input.requestId))) throw new UserError('Please refresh the app and try again.');
     const customer = validateCustomer(input.customer);
 
