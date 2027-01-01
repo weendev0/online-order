@@ -550,6 +550,18 @@ var OnlineOrder = (() => {
     return `CNY-${String(highest + 1).padStart(4, "0")}`;
   }
 
+  // projects/core/src/set-contents.ts
+  var SET_CATEGORY = "Gift sets";
+  function findSetContents(products) {
+    return new Map(products.filter(isSet).map((product) => [product.id, splitList(product.description)]));
+  }
+  function isSet({ category, description }) {
+    return category === SET_CATEGORY && description.trim() !== "";
+  }
+  function splitList(text2) {
+    return text2.split(/,|\band\b/i).map((item) => item.trim()).filter((item) => item !== "").map((item) => item[0].toUpperCase() + item.slice(1));
+  }
+
   // server/src/html.ts
   var ENTITIES = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
   function html(parts, ...values) {
@@ -578,57 +590,124 @@ var OnlineOrder = (() => {
   var FONT = "font-family:'Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei',sans-serif";
   var DASHED = "border-top:2px dashed #e3c98f";
   var TABLE = 'width="100%" cellpadding="0" cellspacing="0" role="presentation"';
-  function createReceiptHtml(order, orderedAt) {
+  function createReceiptHtml(order, orderedAt, setContents) {
     const { number, customer, pricing } = order;
     const table = { markup: TABLE };
     return html`<!doctype html>
-<html lang="en">
-<body style="margin:0;padding:0;background:#fbe6e3">
-<table ${table} style="background:#fbe6e3;${FONT};color:${INK}"><tr><td align="center" style="padding:24px 12px">
-<table ${table} style="max-width:480px;background:${CREAM};border:2px solid ${GOLD};border-radius:16px;overflow:hidden">
-<tr><td align="center" bgcolor="${RED}" style="padding:28px 20px 24px;background:${RED};color:#ffffff;border-bottom:4px solid ${GOLD}">
-<div style="font-size:30px;line-height:36px">&#127982; &#129511; &#127982;</div>
-<div style="padding-top:8px;font-size:34px;line-height:42px;font-weight:bold;letter-spacing:6px;color:${GOLD}">新年快乐</div>
-<div style="padding-top:4px;font-size:16px">Happy New Year, ${customer.name}!</div>
-</td></tr>
-<tr><td align="center" style="padding:24px 24px 16px">
-<div style="font-size:14px;color:${SOFT_INK}">Order receipt</div>
-<div style="font-size:28px;line-height:36px;font-weight:bold;color:${RED}">${number}</div>
-<div style="font-size:14px;color:${SOFT_INK}">${orderedAt}</div>
-<div style="padding-top:12px;font-size:16px">Thank you, we got your order.</div>
-</td></tr>
-<tr><td style="padding:0 24px"><table ${table} style="${DASHED};font-size:15px">${pricing.lines.map(toLineRow)}</table></td></tr>
-<tr><td style="padding:8px 24px 0"><table ${table} style="${DASHED};font-size:15px">
-${pricing.discount > 0 ? [toTotalRow("Subtotal", toRinggit(pricing.subtotal), INK), toTotalRow("Promo discount", `-${toRinggit(pricing.discount)}`, GREEN)] : []}
-<tr><td style="padding:12px 0;font-size:20px;font-weight:bold">Total</td>
-<td align="right" style="padding:12px 0;font-size:24px;font-weight:bold;color:${RED};white-space:nowrap">${toRinggit(pricing.total)}</td></tr>
-</table></td></tr>
-<tr><td style="padding:0 24px 24px"><table ${table} style="${DASHED};font-size:15px">
-<tr><td colspan="2" style="height:8px"></td></tr>
-${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
-</table></td></tr>
-<tr><td align="center" bgcolor="${DEEP_RED}" style="padding:20px;background:${DEEP_RED};color:#ffffff;font-size:14px;line-height:22px">
-<div style="font-size:20px;line-height:28px;font-weight:bold;letter-spacing:3px;color:${GOLD}">恭喜发财 · 万事如意</div>
-<div>Wishing you and your family a prosperous new year.</div>
-<div style="padding-top:8px">To change your order, please contact us.</div>
-</td></tr>
-</table>
-</td></tr></table>
-</body>
-</html>`.markup;
+    <html lang="en">
+      <body style="margin:0;padding:0;background:#fbe6e3">
+        <table ${table} style="background:#fbe6e3;${FONT};color:${INK}">
+          <tr>
+            <td align="center" style="padding:24px 12px">
+              <table
+                ${table}
+                style="max-width:480px;background:${CREAM};border:2px solid ${GOLD};border-radius:16px;overflow:hidden"
+              >
+                <tr>
+                  <td
+                    align="center"
+                    bgcolor="${RED}"
+                    style="padding:28px 20px 24px;background:${RED};color:#ffffff;border-bottom:4px solid ${GOLD}"
+                  >
+                    <div style="font-size:30px;line-height:36px">&#127982; &#129511; &#127982;</div>
+                    <div
+                      style="padding-top:8px;font-size:34px;line-height:42px;font-weight:bold;letter-spacing:6px;color:${GOLD}"
+                    >
+                      新年快乐
+                    </div>
+                    <div style="padding-top:4px;font-size:16px">Happy New Year, ${customer.name}!</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td align="center" style="padding:24px 24px 16px">
+                    <div style="font-size:14px;color:${SOFT_INK}">Order receipt</div>
+                    <div style="font-size:28px;line-height:36px;font-weight:bold;color:${RED}">${number}</div>
+                    <div style="font-size:14px;color:${SOFT_INK}">${orderedAt}</div>
+                    <div style="padding-top:12px;font-size:16px">Thank you, we got your order.</div>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0 24px">
+                    <table ${table} style="${DASHED};font-size:15px">
+                      ${pricing.lines.map((line) => toLineRow(line, setContents.get(line.productId)))}
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:8px 24px 0">
+                    <table ${table} style="${DASHED};font-size:15px">
+                      ${pricing.discount > 0 ? [toTotalRow("Subtotal", toRinggit(pricing.subtotal), INK), toTotalRow("Promo discount", `-${toRinggit(pricing.discount)}`, GREEN)] : []}
+                      <tr>
+                        <td style="padding:12px 0;font-size:20px;font-weight:bold">Total</td>
+                        <td
+                          align="right"
+                          style="padding:12px 0;font-size:24px;font-weight:bold;color:${RED};white-space:nowrap"
+                        >
+                          ${toRinggit(pricing.total)}
+                        </td>
+                      </tr>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding:0 24px 24px">
+                    <table ${table} style="${DASHED};font-size:15px">
+                      <tr>
+                        <td colspan="2" style="height:8px"></td>
+                      </tr>
+                      ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td
+                    align="center"
+                    bgcolor="${DEEP_RED}"
+                    style="padding:20px;background:${DEEP_RED};color:#ffffff;font-size:14px;line-height:22px"
+                  >
+                    <div style="font-size:20px;line-height:28px;font-weight:bold;letter-spacing:3px;color:${GOLD}">
+                      恭喜发财 · 万事如意
+                    </div>
+                    <div>Wishing you and your family a prosperous new year.</div>
+                    <div style="padding-top:8px">To change your order, please contact us.</div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+    </html>`.markup;
   }
-  function toLineRow(line) {
-    return html`<tr><td style="padding:12px 12px 0 0;vertical-align:top"><b>${line.productName}</b><br>
-<span style="font-size:14px;color:${SOFT_INK}">${line.quantity} x ${toRinggit(line.unitPrice)}</span></td>
-<td align="right" style="padding:12px 0 0;vertical-align:top;white-space:nowrap">${toRinggit(lineSubtotal(line))}</td></tr>`;
+  function toLineRow(line, contents = []) {
+    return html`<tr>
+    <td style="padding:12px 12px 0 0;vertical-align:top">
+      <b>${line.productName}</b><br />
+      <span style="font-size:14px;color:${SOFT_INK}">${line.quantity} x ${toRinggit(line.unitPrice)}</span
+      >${toContents(line.unit, contents)}
+    </td>
+    <td align="right" style="padding:12px 0 0;vertical-align:top;white-space:nowrap">
+      ${toRinggit(lineSubtotal(line))}
+    </td>
+  </tr>`;
+  }
+  function toContents(unit, contents) {
+    if (contents.length === 0) return [];
+    return html`<div style="padding-top:4px;font-size:14px;line-height:20px;color:${SOFT_INK}">
+    Each ${unit} has:${contents.map((item) => html`<br />&bull; ${item}`)}
+  </div>`;
   }
   function toTotalRow(label, amount, color) {
-    return html`<tr><td style="padding:10px 0 0;color:${color}">${label}</td>
-<td align="right" style="padding:10px 0 0;color:${color};white-space:nowrap">${amount}</td></tr>`;
+    return html`<tr>
+    <td style="padding:10px 0 0;color:${color}">${label}</td>
+    <td align="right" style="padding:10px 0 0;color:${color};white-space:nowrap">${amount}</td>
+  </tr>`;
   }
   function toDetailRow(label, value) {
-    return html`<tr><td width="90" style="padding:4px 12px 4px 0;vertical-align:top;color:${SOFT_INK}">${label}</td>
-<td style="padding:4px 0;vertical-align:top;word-break:break-word">${value}</td></tr>`;
+    return html`<tr>
+    <td width="90" style="padding:4px 12px 4px 0;vertical-align:top;color:${SOFT_INK}">${label}</td>
+    <td style="padding:4px 0;vertical-align:top;word-break:break-word">${value}</td>
+  </tr>`;
   }
   function toDetails({ customer, isPaid }) {
     const details = [
@@ -643,24 +722,21 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
   }
 
   // server/src/order-email.ts
-  function createOrderEmail(order, orderedAt) {
+  function createOrderEmail(order, orderedAt, setContents) {
     return {
       subject: `新年快乐! Your order receipt ${order.number}`,
-      body: createPlainText(order, orderedAt),
-      htmlBody: createReceiptHtml(order, orderedAt)
+      body: createPlainText(order, orderedAt, setContents),
+      htmlBody: createReceiptHtml(order, orderedAt, setContents)
     };
   }
-  function createPlainText(order, orderedAt) {
+  function createPlainText(order, orderedAt, setContents) {
     const { number, customer, pricing } = order;
     return [
       `新年快乐! Happy New Year, ${customer.name}!`,
       "",
       `Thank you, we got your order ${number} (${orderedAt}).`,
       "",
-      ...pricing.lines.map(
-        (line) => `${line.productName}
-  ${line.quantity} x ${toRinggit(line.unitPrice)} = ${toRinggit(lineSubtotal(line))}`
-      ),
+      ...pricing.lines.flatMap((line) => toLineText(line, setContents.get(line.productId))),
       "",
       ...pricing.discount > 0 ? [`Subtotal: ${toRinggit(pricing.subtotal)}`, `Promo discount: -${toRinggit(pricing.discount)}`] : [],
       `Total: ${toRinggit(pricing.total)}`,
@@ -670,6 +746,13 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
       "To change your order, please contact us."
     ].join("\n");
   }
+  function toLineText(line, contents = []) {
+    return [
+      line.productName,
+      `  ${line.quantity} x ${toRinggit(line.unitPrice)} = ${toRinggit(lineSubtotal(line))}`,
+      ...contents.length > 0 ? [`  Each ${line.unit} has:`, ...contents.map((item) => `  - ${item}`)] : []
+    ];
+  }
 
   // server/src/time-zone.ts
   var TIME_ZONE = "Asia/Kuala_Lumpur";
@@ -677,10 +760,14 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
   // server/src/mail-order-notifier.ts
   var SENDER_NAME = "New Year Orders";
   var MailOrderNotifier = class {
+    constructor(store) {
+      __publicField(this, "store", store);
+    }
     sendSummary(order) {
       try {
         const orderedAt = Utilities.formatDate(new Date(order.createdAt), TIME_ZONE, "d MMM yyyy, h:mm a");
-        MailApp.sendEmail({ to: order.customer.email, name: SENDER_NAME, ...createOrderEmail(order, orderedAt) });
+        const email = createOrderEmail(order, orderedAt, findSetContents(this.store.getCatalog().products));
+        MailApp.sendEmail({ to: order.customer.email, name: SENDER_NAME, ...email });
         return true;
       } catch (error) {
         console.error(`Could not email the summary of ${order.number}`, error);
@@ -998,10 +1085,11 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
     const spreadsheetId = properties.getProperty(SPREADSHEET_PROPERTY);
     if (!spreadsheetId) throw new Error("Run setup() first.");
     const excelUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=xlsx`;
+    const store = new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId));
     return new RequestHandler(
-      new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
+      store,
       new ScriptSellerSessions(properties, excelUrl),
-      new MailOrderNotifier(),
+      new MailOrderNotifier(store),
       new ScriptSettingsStore(properties),
       () => /* @__PURE__ */ new Date()
     );

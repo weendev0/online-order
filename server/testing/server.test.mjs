@@ -84,6 +84,18 @@ describe('order service', () => {
     }
   });
 
+  it('lists what is inside a set in the receipt', () => {
+    const items = [
+      { productId: 'set-b', quantity: 2 },
+      { productId: 'premium-pork-500', quantity: 1 },
+    ];
+    server.call('placeOrder', order({ items, expectedTotal: 169 }));
+    const { body, htmlBody } = server.emails[0];
+    expect(body).toContain('Each set has:\n  - Flower-shaped pineapple tarts\n  - Almond crisp cookies');
+    expect(htmlBody).toContain('&bull; Almond crisp cookies');
+    expect(htmlBody.match(/Each \w+ has:/g)).toHaveLength(1);
+  });
+
   it('shows customer text in the receipt as text, never as markup', () => {
     const notes = '<a href="https://example.com">Win & claim</a>';
     server.call('placeOrder', order({ customer: { ...customer, notes } }));

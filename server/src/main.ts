@@ -63,10 +63,11 @@ function createHandler(): RequestHandler {
   if (!spreadsheetId) throw new Error('Run setup() first.');
 
   const excelUrl = `https://docs.google.com/spreadsheets/d/${spreadsheetId}/export?format=xlsx`;
+  const store = new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId));
   return new RequestHandler(
-    new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
+    store,
     new ScriptSellerSessions(properties, excelUrl),
-    new MailOrderNotifier(),
+    new MailOrderNotifier(store),
     new ScriptSettingsStore(properties),
     () => new Date(),
   );

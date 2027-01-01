@@ -1,4 +1,4 @@
-import { Order, lineSubtotal } from '../../projects/core/src';
+import { Order, OrderLine, SetContents, lineSubtotal } from '../../projects/core/src';
 import { createReceiptHtml, toDetails } from './receipt-html';
 import { toRinggit } from './to-ringgit';
 
@@ -9,25 +9,22 @@ export interface OrderEmail {
   readonly htmlBody: string;
 }
 
-export function createOrderEmail(order: Order, orderedAt: string): OrderEmail {
+export function createOrderEmail(order: Order, orderedAt: string, setContents: SetContents): OrderEmail {
   return {
     subject: `新年快乐! Your order receipt ${order.number}`,
-    body: createPlainText(order, orderedAt),
-    htmlBody: createReceiptHtml(order, orderedAt),
+    body: createPlainText(order, orderedAt, setContents),
+    htmlBody: createReceiptHtml(order, orderedAt, setContents),
   };
 }
 
-function createPlainText(order: Order, orderedAt: string): string {
+function createPlainText(order: Order, orderedAt: string, setContents: SetContents): string {
   const { number, customer, pricing } = order;
   return [
     `新年快乐! Happy New Year, ${customer.name}!`,
     '',
     `Thank you, we got your order ${number} (${orderedAt}).`,
     '',
-    ...pricing.lines.map(
-      (line) =>
-        `${line.productName}\n  ${line.quantity} x ${toRinggit(line.unitPrice)} = ${toRinggit(lineSubtotal(line))}`,
-    ),
+    ...pricing.lines.flatMap((line) => toLineText(line, setContents.get(line.productId))),
     '',
     ...(pricing.discount > 0
       ? [`Subtotal: ${toRinggit(pricing.subtotal)}`, `Promo discount: -${toRinggit(pricing.discount)}`]
@@ -38,4 +35,12 @@ function createPlainText(order: Order, orderedAt: string): string {
     '',
     'To change your order, please contact us.',
   ].join('\n');
+}
+
+function toLineText(line: OrderLine, contents: readonly string[] = []): string[] {
+  return [
+    line.productName,
+    `  ${line.quantity} x ${toRinggit(line.unitPrice)} = ${toRinggit(lineSubtotal(line))}`,
+    ...(contents.length > 0 ? [`  Each ${line.unit} has:`, ...contents.map((item) => `  - ${item}`)] : []),
+  ];
 }
