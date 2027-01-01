@@ -84,11 +84,12 @@ import { ResendReceipt } from './resend-receipt';
         type="button"
         class="paid"
         [attr.aria-pressed]="order().isPaid"
-        [attr.aria-label]="'Paid: ' + order().number"
+        [attr.aria-label]="(isSavingPayment() ? 'Saving payment: ' : 'Paid: ') + order().number"
+        [attr.aria-busy]="isSavingPayment()"
         [disabled]="disabled()"
         (click)="paidChange.emit(!order().isPaid)"
       >
-        {{ order().isPaid ? '✓ Paid' : 'Not paid' }}
+        {{ isSavingPayment() ? 'Saving…' : order().isPaid ? '✓ Paid' : 'Not paid' }}
       </button>
     </div>
   `,
@@ -167,6 +168,44 @@ import { ResendReceipt } from './resend-receipt';
       background: var(--color-good-dim);
       color: var(--color-good-ink);
     }
+    .paid {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      transition:
+        transform 0.1s,
+        background 0.2s;
+    }
+    .paid:active {
+      transform: scale(0.94);
+    }
+    .row .paid[aria-busy='true'] {
+      background: var(--color-gold);
+      color: var(--color-text-primary);
+    }
+    .paid[aria-busy='true']::before {
+      content: '';
+      width: 16px;
+      height: 16px;
+      border: 3px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+    .paid[aria-pressed='true'][aria-busy='false'] {
+      animation: pop 0.3s;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(1turn);
+      }
+    }
+    @keyframes pop {
+      50% {
+        transform: scale(1.08);
+      }
+    }
     @keyframes arrive {
       from {
         opacity: 0;
@@ -179,6 +218,7 @@ export class OrderCard {
   readonly order = input.required<Order>();
   readonly setContents = input.required<SetContents>();
   readonly disabled = input(false);
+  readonly isSavingPayment = input(false);
   readonly statusChange = output<OrderStatus>();
   readonly paidChange = output<boolean>();
   readonly edit = output();

@@ -79,8 +79,9 @@ const GROUPED_KEY = 'online-order-grouped-by-email';
             [order]="order"
             [setContents]="store.setContents()"
             [disabled]="store.isBusy()"
+            [isSavingPayment]="store.savingPaymentOf() === order.number"
             (statusChange)="store.update(order, { status: $event })"
-            (paidChange)="store.update(order, { isPaid: $event })"
+            (paidChange)="store.setPaid(order, $event)"
             (edit)="edit.emit(order)"
           />
         }
@@ -96,6 +97,7 @@ const GROUPED_KEY = 'online-order-grouped-by-email';
     }
     .title {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
       gap: 12px;

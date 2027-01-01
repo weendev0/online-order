@@ -32,6 +32,8 @@ export class SellerStore {
   readonly orderAlerts = signal<OrderAlerts | null>(null);
   readonly error = signal('');
   readonly isBusy = signal(false);
+  /** Number of the order whose payment is being saved now. Empty when there is none. */
+  readonly savingPaymentOf = signal('');
   readonly summary = computed(() => summariseOrders(this.orders() ?? []));
 
   readonly setContents = computed(() => findSetContents(this.products()));
@@ -80,6 +82,12 @@ export class SellerStore {
       const numbers = orders.map(({ number }) => number);
       this.replaceOrders(await this.sendAsSeller('planDelivery', { token: this.token(), numbers, delivery }));
     });
+  }
+
+  async setPaid(order: Order, isPaid: boolean): Promise<void> {
+    this.savingPaymentOf.set(order.number);
+    await this.update(order, { isPaid });
+    this.savingPaymentOf.set('');
   }
 
   async resendReceipt({ number }: Order): Promise<boolean> {
