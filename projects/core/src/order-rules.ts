@@ -1,4 +1,4 @@
-import { CustomerDetails, FULFILMENT_METHODS, OrderReceipt } from './order';
+import { CustomerDetails, FULFILMENT_METHODS, Order } from './order';
 import { UserError } from './user-error';
 
 export const MAX_NAME_LENGTH = 100;
@@ -8,11 +8,6 @@ export const MAX_TEXT_LENGTH = 300;
 export function isValidPhone(phone: string): boolean {
   const digits = phone.replace(/\D/g, '').length;
   return /^[\d+\- ]+$/.test(phone) && digits >= 8 && digits <= 15;
-}
-
-/** The same number can be typed as 012-345 6789, 0123456789 or +60 12-345 6789. */
-export function isSamePhone(first: string, second: string): boolean {
-  return toLocalDigits(first) === toLocalDigits(second);
 }
 
 /** Returns clean details, or throws a message the user can act on. */
@@ -32,16 +27,12 @@ export function validateCustomer(input: CustomerDetails): CustomerDetails {
   };
 }
 
-export function countsTowardsSales(order: OrderReceipt): boolean {
+export function countsTowardsSales(order: Order): boolean {
   return order.status !== 'Cancelled';
 }
 
-export function needsPreparing(order: OrderReceipt): boolean {
+export function needsPreparing(order: Order): boolean {
   return order.status === 'New' || order.status === 'Preparing';
-}
-
-function toLocalDigits(phone: string): string {
-  return phone.replace(/\D/g, '').replace(/^60/, '0');
 }
 
 function clean(value: unknown, fieldName: string, maxLength: number): string {
