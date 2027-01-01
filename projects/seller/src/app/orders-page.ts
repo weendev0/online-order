@@ -64,7 +64,7 @@ const GROUPED_KEY = 'online-order-grouped-by-email';
         <p>{{ emptyMessage() }}</p>
       } @else if (isGroupedByEmail()) {
         @for (group of emailGroups(); track group.email) {
-          <app-email-group-card [group]="group" [startsOpen]="emailGroups().length === 1">
+          <app-email-group-card [group]="group" [setContents]="store.setContents()">
             <ng-container [ngTemplateOutlet]="orderList" [ngTemplateOutletContext]="{ $implicit: group.orders }" />
           </app-email-group-card>
         }

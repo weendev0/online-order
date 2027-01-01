@@ -1,88 +1,107 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { EmailGroup, summariseOrders } from '@core';
-import { RinggitPipe } from '@ui';
+import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
+import { EmailGroup, SetContents, summariseOrders } from '@core';
+import { RinggitPipe, SetContentsList } from '@ui';
 
-/** One customer's email with their totals. Tap to open the orders, which the parent puts inside. */
+/** Everything one customer ordered, added up. A button shows the separate orders, which the parent puts inside. */
 @Component({
   selector: 'app-email-group-card',
-  imports: [RinggitPipe],
+  imports: [RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <details [open]="startsOpen()">
-      <summary>
-        <span>
-          <strong class="user-text">{{ group().email || 'No email' }}</strong>
-          <small class="muted user-text">
-            @if (group().email) {
-              {{ group().orders[0].customer.name }} ·
-            }
-            {{ group().orders.length }} {{ group().orders.length === 1 ? 'order' : 'orders' }}
-          </small>
-        </span>
-        <span class="amount">
-          <strong class="number">{{ totals().totalSales | ringgit }}</strong>
-          @if (totals().unpaidAmount > 0) {
-            <small class="number">{{ totals().unpaidAmount | ringgit }} not paid</small>
-          } @else if (totals().orderCount > 0) {
-            <small class="all-paid">✓ All paid</small>
-          }
-        </span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
-      </summary>
+    <header>
+      <h2 class="user-text">{{ group().email || 'No email' }}</h2>
+      <p class="muted user-text">
+        @if (group().email) {
+          {{ group().orders[0].customer.name }} ·
+        }
+        {{ orderCountLabel() }}
+      </p>
+    </header>
+
+    @if (totals().products.length > 0) {
+      <ul>
+        @for (product of totals().products; track product.productId) {
+          <li>
+            <b class="number">{{ product.totalOrdered }} ×</b> {{ product.productName }}
+            <ui-set-contents-list [contents]="setContents().get(product.productId)" [unit]="product.unit" />
+          </li>
+        }
+      </ul>
+    }
+    @if (cancelledCount() > 0) {
+      <p class="muted">{{ cancelledCount() }} cancelled, not counted here.</p>
+    }
+
+    <div class="total">
+      <strong>Total</strong>
+      <div>
+        <strong class="number">{{ totals().totalSales | ringgit }}</strong>
+        @if (totals().unpaidAmount > 0) {
+          <small class="number">{{ totals().unpaidAmount | ringgit }} not paid</small>
+        } @else if (totals().orderCount > 0) {
+          <small class="all-paid">✓ All paid</small>
+        }
+      </div>
+    </div>
+
+    <button type="button" class="button" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
+      {{ isOpen() ? 'Hide orders' : 'View ' + orderCountLabel() }}
+    </button>
+    @if (isOpen()) {
       <div class="orders"><ng-content /></div>
-    </details>
+    }
   `,
   styles: `
     :host {
-      display: block;
+      display: grid;
+      gap: 12px;
+      padding: 16px;
       border-radius: var(--radius-card);
       background: var(--color-gold-dim);
     }
-    summary {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto 20px;
-      gap: 10px;
-      align-items: center;
-      padding: 16px;
-      cursor: pointer;
-      list-style: none;
+    h2 {
+      font-size: 18px;
     }
-    summary::-webkit-details-marker {
-      display: none;
+    ul {
+      display: grid;
+      gap: 6px;
+    }
+    .total {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-gold);
+      font-size: 20px;
+    }
+    .total > div {
+      text-align: right;
     }
     small {
       display: block;
-    }
-    .amount {
-      text-align: right;
-    }
-    .amount small {
       color: var(--color-accent-soft);
+      font-size: 14px;
     }
-    .amount .all-paid {
+    .all-paid {
       color: var(--color-good-ink);
-    }
-    svg {
-      width: 20px;
-      fill: none;
-      stroke: currentColor;
-      stroke-width: 2.5;
-      stroke-linecap: round;
-      transition: transform 0.2s;
-    }
-    [open] svg {
-      transform: rotate(180deg);
     }
     .orders {
       display: grid;
       gap: 8px;
-      padding: 0 8px 8px;
+      margin: 0 -8px -8px;
     }
   `,
 })
 export class EmailGroupCard {
   readonly group = input.required<EmailGroup>();
-  readonly startsOpen = input(false);
+  readonly setContents = input.required<SetContents>();
+
+  protected readonly isOpen = signal(false);
   /** Cancelled orders do not count, as in the totals at the top of the page. */
   protected readonly totals = computed(() => summariseOrders(this.group().orders));
+  protected readonly cancelledCount = computed(() => this.group().orders.length - this.totals().orderCount);
+  protected readonly orderCountLabel = computed(() => {
+    const count = this.group().orders.length;
+    return count === 1 ? '1 order' : `${count} orders`;
+  });
 }
