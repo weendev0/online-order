@@ -64,7 +64,7 @@ var OnlineOrder = (() => {
         category: "Gift sets",
         name: "Peace & Joy Box",
         chineseName: "平安喜乐",
-        description: "Original cookies, pineapple tarts, meat floss egg rolls and almond cookies",
+        description: "Original cookies, pineapple tarts, chicken floss rolls and almond cookies",
         unit: "box",
         price: 25,
         isPromoEligible: false,
