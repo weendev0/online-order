@@ -4,6 +4,7 @@ export * from './order';
 export * from './order-rules';
 export * from './order-search';
 export * from './order-summary';
+export * from './order-window';
 export * from './ports';
 export * from './pricing';
 export * from './request-handler';

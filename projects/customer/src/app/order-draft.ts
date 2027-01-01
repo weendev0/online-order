@@ -2,7 +2,6 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, Validators } from '@angular/forms';
 import {
-  Catalog,
   CustomerDetails,
   FulfilmentMethod,
   MAX_EMAIL_LENGTH,
@@ -11,6 +10,8 @@ import {
   MAX_QUANTITY,
   MAX_TEXT_LENGTH,
   OrderItem,
+  Shop,
+  isOrderingOpen,
   isValidEmail,
   isValidPhone,
   priceItems,
@@ -28,8 +29,11 @@ export class OrderDraft {
   private readonly quantities = signal<Record<string, number>>(readSavedCart());
 
   /** Starts with the copy from the last visit, so the app opens at once. */
-  readonly catalog = signal<Catalog | null>(readSavedValue<Catalog | null>(CATALOG_KEY, null));
+  readonly catalog = signal<Shop | null>(readSavedValue<Shop | null>(CATALOG_KEY, null));
   readonly catalogError = signal('');
+  /** The copy from an earlier app version has no date yet. */
+  readonly lastOrderDate = computed(() => this.catalog()?.lastOrderDate ?? '');
+  readonly isClosed = computed(() => !isOrderingOpen(this.lastOrderDate(), new Date()));
 
   /** Follows the catalogue's order, so rows never jump while quantities change. */
   readonly items = computed<OrderItem[]>(() =>

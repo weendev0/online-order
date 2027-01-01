@@ -431,15 +431,33 @@ var OnlineOrder = (() => {
     return [...totals.values()].sort((a, b) => b.toPrepare - a.toPrepare || a.productName.localeCompare(b.productName));
   }
 
+  // projects/core/src/order-window.ts
+  var MALAYSIA_OFFSET_MS = 8 * 60 * 60 * 1e3;
+  function isOrderingOpen(lastOrderDate, now) {
+    const today = new Date(now.getTime() + MALAYSIA_OFFSET_MS).toISOString().slice(0, 10);
+    return lastOrderDate === "" || today <= lastOrderDate;
+  }
+  function validateLastOrderDate(input) {
+    const date = String(input != null ? input : "");
+    if (date !== "" && !isRealDate(date)) throw new UserError("Please choose a valid date.");
+    return date;
+  }
+  function isRealDate(date) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
+    const time = Date.parse(`${date}T00:00:00Z`);
+    return !Number.isNaN(time) && new Date(time).toISOString().startsWith(date);
+  }
+
   // projects/core/src/request-handler.ts
   var RequestHandler = class {
-    constructor(store, sessions, notifier, now) {
+    constructor(store, sessions, notifier, settings, now) {
       __publicField(this, "store", store);
       __publicField(this, "sessions", sessions);
       __publicField(this, "notifier", notifier);
+      __publicField(this, "settings", settings);
       __publicField(this, "now", now);
       __publicField(this, "useCases", {
-        getCatalog: () => this.store.getCatalog(),
+        getCatalog: () => ({ ...this.store.getCatalog(), lastOrderDate: this.settings.getLastOrderDate() }),
         placeOrder: (input) => this.placeOrder(input),
         logIn: ({ password }) => this.logIn(password),
         logOut: ({ token }) => {
@@ -448,9 +466,14 @@ var OnlineOrder = (() => {
         },
         getSellerData: ({ token }) => {
           this.requireSeller(token);
-          return { orders: [...this.store.getOrders()].reverse(), excelUrl: this.sessions.excelUrl };
+          return {
+            orders: [...this.store.getOrders()].reverse(),
+            excelUrl: this.sessions.excelUrl,
+            lastOrderDate: this.settings.getLastOrderDate()
+          };
         },
-        updateOrder: (input) => this.updateOrder(input)
+        updateOrder: (input) => this.updateOrder(input),
+        setLastOrderDate: (input) => this.setLastOrderDate(input)
       });
     }
     handle(action, input) {
@@ -469,6 +492,9 @@ var OnlineOrder = (() => {
         const orders = this.store.getOrders();
         const savedOrder = orders.find((order2) => order2.requestId === input.requestId);
         if (savedOrder) return savedOrder;
+        if (!isOrderingOpen(this.settings.getLastOrderDate(), this.now())) {
+          throw new UserError("Sorry, orders are now closed. Thank you so much for your support!");
+        }
         const pricing = priceItems(input.items, this.store.getCatalog());
         if (pricing.total !== input.expectedTotal) {
           throw new UserError("A price has changed. Please close and reopen the app to see the new total.");
@@ -503,6 +529,12 @@ var OnlineOrder = (() => {
         this.store.update(updatedOrder);
         return updatedOrder;
       });
+    }
+    setLastOrderDate(input) {
+      this.requireSeller(input.token);
+      const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
+      this.settings.setLastOrderDate(lastOrderDate);
+      return { lastOrderDate };
     }
     logIn(password) {
       const token = this.sessions.logIn(String(password != null ? password : ""));
@@ -685,6 +717,21 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
       for (const [key, expiresAt] of Object.entries(this.properties.getProperties())) {
         if (key.startsWith(SESSION_PREFIX) && Number(expiresAt) <= Date.now()) this.properties.deleteProperty(key);
       }
+    }
+  };
+
+  // server/src/script-settings-store.ts
+  var LAST_ORDER_DATE_PROPERTY = "LAST_ORDER_DATE";
+  var ScriptSettingsStore = class {
+    constructor(properties) {
+      __publicField(this, "properties", properties);
+    }
+    getLastOrderDate() {
+      var _a;
+      return (_a = this.properties.getProperty(LAST_ORDER_DATE_PROPERTY)) != null ? _a : "";
+    }
+    setLastOrderDate(date) {
+      this.properties.setProperty(LAST_ORDER_DATE_PROPERTY, date);
     }
   };
 
@@ -955,6 +1002,7 @@ ${toDetails(order).map(([label, value]) => toDetailRow(label, value))}
       new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
       new ScriptSellerSessions(properties, excelUrl),
       new MailOrderNotifier(),
+      new ScriptSettingsStore(properties),
       () => /* @__PURE__ */ new Date()
     );
   }

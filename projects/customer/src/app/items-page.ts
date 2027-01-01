@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, output, signal } from '@angular/core';
 import { Product } from '@core';
 import { QuantityStepper, RinggitPipe } from '@ui';
@@ -10,11 +11,14 @@ const ALL = 'All';
 
 @Component({
   selector: 'app-items-page',
-  imports: [GiftTray, ProductSheet, PromoMeter, QuantityStepper, RinggitPipe],
+  imports: [DatePipe, GiftTray, ProductSheet, PromoMeter, QuantityStepper, RinggitPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header>
       <h1>New Year Orders <span lang="zh">新年订购</span></h1>
+      @if (draft.lastOrderDate(); as date) {
+        <p class="deadline">Order by {{ date | date: 'd MMMM yyyy' }}</p>
+      }
       <app-gift-tray (openProduct)="openedProduct.set($event)" (viewOrder)="viewOrder.emit()" />
     </header>
 
@@ -92,6 +96,11 @@ const ALL = 'All';
     }
     h1 span {
       font-weight: 500;
+    }
+    .deadline {
+      margin-top: -8px;
+      color: var(--color-gold);
+      font-weight: 700;
     }
     .shelf {
       display: grid;

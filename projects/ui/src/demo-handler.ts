@@ -1,7 +1,17 @@
-import { DEFAULT_CATALOG, Order, OrderNotifier, OrderStore, RequestHandler, SellerSessions, priceItems } from '@core';
+import {
+  DEFAULT_CATALOG,
+  Order,
+  OrderNotifier,
+  OrderStore,
+  RequestHandler,
+  SellerSessions,
+  SettingsStore,
+  priceItems,
+} from '@core';
 import { readSavedValue, saveValue } from './saved-value';
 
 const ORDERS_KEY = 'online-order-demo-orders';
+const LAST_ORDER_DATE_KEY = 'online-order-demo-last-order-date';
 const DEMO_PASSWORD = 'demo';
 const DEMO_TOKEN = 'demo-token';
 
@@ -57,6 +67,16 @@ class DemoOrderNotifier implements OrderNotifier {
   }
 }
 
+class DemoSettingsStore implements SettingsStore {
+  getLastOrderDate(): string {
+    return readSavedValue(LAST_ORDER_DATE_KEY, '');
+  }
+
+  setLastOrderDate(date: string): void {
+    saveValue(LAST_ORDER_DATE_KEY, date);
+  }
+}
+
 function createSampleOrders(): Order[] {
   const sample = (index: number, name: string, items: Parameters<typeof priceItems>[0], isPaid: boolean): Order => ({
     number: `CNY-000${index}`,
@@ -102,5 +122,6 @@ export const demoHandler = new RequestHandler(
   new DemoOrderStore(),
   new DemoSellerSessions(),
   new DemoOrderNotifier(),
+  new DemoSettingsStore(),
   () => new Date(),
 );

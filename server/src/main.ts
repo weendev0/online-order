@@ -1,6 +1,7 @@
 import { Action, DEFAULT_CATALOG, LoginRequiredError, RequestHandler, UserError } from '../../projects/core/src';
 import { MailOrderNotifier } from './mail-order-notifier';
 import { PASSWORD_PROPERTY, ScriptSellerSessions } from './script-seller-sessions';
+import { ScriptSettingsStore } from './script-settings-store';
 import { Cell, replaceRows } from './sheet-helpers';
 import { SHEETS, SheetOrderStore, toProductRow } from './sheet-order-store';
 import { TIME_ZONE } from './time-zone';
@@ -66,6 +67,7 @@ function createHandler(): RequestHandler {
     new SheetOrderStore(SpreadsheetApp.openById(spreadsheetId)),
     new ScriptSellerSessions(properties, excelUrl),
     new MailOrderNotifier(),
+    new ScriptSettingsStore(properties),
     () => new Date(),
   );
 }

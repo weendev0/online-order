@@ -23,3 +23,9 @@ export interface Catalog {
   readonly products: readonly Product[];
   readonly promotion: BundlePromotion;
 }
+
+/** What the customer app needs to open: the items, the promotion and how long orders stay open. */
+export interface Shop extends Catalog {
+  /** Such as 2027-02-05. Empty when there is no last date. */
+  readonly lastOrderDate: string;
+}

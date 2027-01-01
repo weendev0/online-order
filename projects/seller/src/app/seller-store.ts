@@ -14,6 +14,7 @@ export class SellerStore {
   readonly orders = signal<readonly Order[] | null>(null);
   readonly products = signal<readonly Product[]>([]);
   readonly excelUrl = signal('');
+  readonly lastOrderDate = signal('');
   readonly error = signal('');
   readonly isBusy = signal(false);
   readonly summary = computed(() => summariseOrders(this.orders() ?? []));
@@ -59,10 +60,19 @@ export class SellerStore {
     });
   }
 
+  /** An empty date keeps orders open. */
+  async setLastOrderDate(date: string): Promise<boolean> {
+    return this.run(async () => {
+      const saved = await this.sendAsSeller('setLastOrderDate', { token: this.token(), lastOrderDate: date });
+      this.lastOrderDate.set(saved.lastOrderDate);
+    });
+  }
+
   private async fetchOrders(): Promise<void> {
-    const { orders, excelUrl } = await this.sendAsSeller('getSellerData', { token: this.token() });
+    const { orders, excelUrl, lastOrderDate } = await this.sendAsSeller('getSellerData', { token: this.token() });
     this.orders.set(orders);
     this.excelUrl.set(excelUrl);
+    this.lastOrderDate.set(lastOrderDate);
   }
 
   private async sendAsSeller<A extends Action>(action: A, input: Input<A>): Promise<Result<A>> {

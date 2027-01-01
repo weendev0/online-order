@@ -1,7 +1,8 @@
-import { Catalog } from './catalog';
+import { Shop } from './catalog';
 import { CustomerDetails, ORDER_STATUSES, Order, OrderItem, OrderStatus, PlacedOrder } from './order';
 import { validateCustomer } from './order-rules';
-import { OrderNotifier, OrderStore, SellerSessions } from './ports';
+import { isOrderingOpen, validateLastOrderDate } from './order-window';
+import { OrderNotifier, OrderStore, SellerSessions, SettingsStore } from './ports';
 import { priceItems } from './pricing';
 import { LoginRequiredError, UserError } from './user-error';
 
@@ -24,16 +25,18 @@ export interface UpdateOrderInput {
 export interface SellerData {
   readonly orders: readonly Order[];
   readonly excelUrl: string;
+  readonly lastOrderDate: string;
 }
 
 /** Every request the two apps can send: its input and its result. */
 export interface RequestMap {
-  getCatalog: { input: Record<string, never>; result: Catalog };
+  getCatalog: { input: Record<string, never>; result: Shop };
   placeOrder: { input: PlaceOrderInput; result: PlacedOrder };
   logIn: { input: { password: string }; result: { token: string } };
   logOut: { input: { token: string }; result: null };
   getSellerData: { input: { token: string }; result: SellerData };
   updateOrder: { input: UpdateOrderInput & { token: string }; result: Order };
+  setLastOrderDate: { input: { token: string; lastOrderDate: string }; result: { lastOrderDate: string } };
 }
 
 export type Action = keyof RequestMap;
@@ -43,7 +46,7 @@ export type Result<A extends Action> = RequestMap[A]['result'];
 /** The use cases, independent of Google Sheets, HTTP and Angular. */
 export class RequestHandler {
   private readonly useCases: { [A in Action]: (input: Input<A>) => Result<A> } = {
-    getCatalog: () => this.store.getCatalog(),
+    getCatalog: () => ({ ...this.store.getCatalog(), lastOrderDate: this.settings.getLastOrderDate() }),
     placeOrder: (input) => this.placeOrder(input),
     logIn: ({ password }) => this.logIn(password),
     logOut: ({ token }) => {
@@ -52,15 +55,21 @@ export class RequestHandler {
     },
     getSellerData: ({ token }) => {
       this.requireSeller(token);
-      return { orders: [...this.store.getOrders()].reverse(), excelUrl: this.sessions.excelUrl };
+      return {
+        orders: [...this.store.getOrders()].reverse(),
+        excelUrl: this.sessions.excelUrl,
+        lastOrderDate: this.settings.getLastOrderDate(),
+      };
     },
     updateOrder: (input) => this.updateOrder(input),
+    setLastOrderDate: (input) => this.setLastOrderDate(input),
   };
 
   constructor(
     private readonly store: OrderStore,
     private readonly sessions: SellerSessions,
     private readonly notifier: OrderNotifier,
+    private readonly settings: SettingsStore,
     private readonly now: () => Date,
   ) {}
 
@@ -83,6 +92,9 @@ export class RequestHandler {
       const orders = this.store.getOrders();
       const savedOrder = orders.find((order) => order.requestId === input.requestId);
       if (savedOrder) return savedOrder;
+      if (!isOrderingOpen(this.settings.getLastOrderDate(), this.now())) {
+        throw new UserError('Sorry, orders are now closed. Thank you so much for your support!');
+      }
 
       const pricing = priceItems(input.items, this.store.getCatalog());
       if (pricing.total !== input.expectedTotal) {
@@ -122,6 +134,13 @@ export class RequestHandler {
       this.store.update(updatedOrder);
       return updatedOrder;
     });
+  }
+
+  private setLastOrderDate(input: { token: string; lastOrderDate: string }): { lastOrderDate: string } {
+    this.requireSeller(input.token);
+    const lastOrderDate = validateLastOrderDate(input.lastOrderDate);
+    this.settings.setLastOrderDate(lastOrderDate);
+    return { lastOrderDate };
   }
 
   private logIn(password: string): { token: string } {

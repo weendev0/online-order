@@ -16,6 +16,12 @@ export interface OrderNotifier {
   sendSummary(order: Order): boolean;
 }
 
+export interface SettingsStore {
+  /** Such as 2027-02-05. Empty when there is no last date. */
+  getLastOrderDate(): string;
+  setLastOrderDate(date: string): void;
+}
+
 export interface SellerSessions {
   /** Returns a new token, or null when the password is wrong. */
   logIn(password: string): string | null;

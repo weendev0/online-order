@@ -123,6 +123,40 @@ describe('order service', () => {
     expect(server.call('findOrders', { phone: '0123456789' }).error).toBe('Unknown request.');
   });
 
+  describe('with a last order date', () => {
+    const setDate = (lastOrderDate, token = logIn()) => server.call('setLastOrderDate', { token, lastOrderDate });
+    const malaysiaDate = (daysFromToday) =>
+      new Date(Date.now() + (8 + daysFromToday * 24) * 3_600_000).toISOString().slice(0, 10);
+
+    it('has no last date at first', () => expect(server.call('getCatalog').result.lastOrderDate).toBe(''));
+
+    it('accepts orders until the end of that day and refuses them afterwards', () => {
+      setDate(malaysiaDate(0));
+      expect(server.call('getCatalog').result.lastOrderDate).toBe(malaysiaDate(0));
+      expect(server.call('placeOrder', order()).result.number).toBe('CNY-0001');
+
+      setDate(malaysiaDate(-1));
+      expect(server.call('placeOrder', order()).error).toContain('closed');
+      expect(server.sheets.get('Orders').rows).toHaveLength(2);
+
+      setDate('');
+      expect(server.call('placeOrder', order()).result.number).toBe('CNY-0002');
+    });
+
+    it('still confirms an order that was saved before closing', () => {
+      const sent = order();
+      server.call('placeOrder', sent);
+      setDate(malaysiaDate(-1));
+      expect(server.call('placeOrder', sent).result.number).toBe('CNY-0001');
+    });
+
+    it.each(['2027-02-31', 'tomorrow', '2027-13-01'])('refuses the date %s', (date) =>
+      expect(setDate(date).error).toBeTruthy(),
+    );
+
+    it('can only be changed by the seller', () => expect(setDate('2027-01-01', '').loginRequired).toBe(true));
+  });
+
   it('shows orders only to the logged-in seller', () => {
     expect(server.call('getSellerData', { token: '' }).loginRequired).toBe(true);
     expect(server.call('logIn', { password: 'wrong' }).error).toBeTruthy();
