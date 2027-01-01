@@ -81,7 +81,7 @@ export function loadServer(codePath = 'server/Code.gs') {
         emails.push(email);
       },
     },
-    Utilities: { getUuid: randomUUID },
+    Utilities: { getUuid: randomUUID, formatDate: () => '1 Jan 2027, 8:30 PM' },
     ContentService: { createTextOutput: output, MimeType: { JSON: 'json' } },
   });
   vm.runInContext(readFileSync(codePath, 'utf8'), context);

@@ -1,16 +1,28 @@
 import { Order, lineSubtotal } from '../../projects/core/src';
+import { createReceiptHtml, toDetails } from './receipt-html';
+import { toRinggit } from './to-ringgit';
 
 export interface OrderEmail {
   readonly subject: string;
+  /** Shown by email apps that do not display HTML. */
   readonly body: string;
+  readonly htmlBody: string;
 }
 
-/** Plain text, so nothing a customer types can turn into a link or a layout of its own. */
-export function createOrderEmail({ number, customer, pricing }: Order): OrderEmail {
-  const body = [
-    `Hi ${customer.name},`,
+export function createOrderEmail(order: Order, orderedAt: string): OrderEmail {
+  return {
+    subject: `新年快乐! Your order receipt ${order.number}`,
+    body: createPlainText(order, orderedAt),
+    htmlBody: createReceiptHtml(order, orderedAt),
+  };
+}
+
+function createPlainText(order: Order, orderedAt: string): string {
+  const { number, customer, pricing } = order;
+  return [
+    `新年快乐! Happy New Year, ${customer.name}!`,
     '',
-    `Thank you, we got your order ${number}.`,
+    `Thank you, we got your order ${number} (${orderedAt}).`,
     '',
     ...pricing.lines.map(
       (line) =>
@@ -22,17 +34,8 @@ export function createOrderEmail({ number, customer, pricing }: Order): OrderEma
       : []),
     `Total: ${toRinggit(pricing.total)}`,
     '',
-    `Phone: ${customer.phone}`,
-    `Method: ${customer.fulfilment}`,
-    ...(customer.fulfilment === 'Delivery' ? [`Address: ${customer.address || 'To be confirmed'}`] : []),
-    ...(customer.notes ? [`Notes: ${customer.notes}`] : []),
+    ...toDetails(order).map(([label, value]) => `${label}: ${value}`),
     '',
     'To change your order, please contact us.',
   ].join('\n');
-
-  return { subject: `Your New Year order ${number}`, body };
-}
-
-function toRinggit(amount: number): string {
-  return `RM${amount.toFixed(2)}`;
 }

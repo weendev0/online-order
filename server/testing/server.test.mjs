@@ -75,10 +75,21 @@ describe('order service', () => {
 
     expect(placed.isEmailSent).toBe(true);
     expect(server.emails).toHaveLength(1);
-    expect(server.emails[0]).toMatchObject({ to: 'mei@example.com', subject: 'Your New Year order CNY-0001' });
+    expect(server.emails[0]).toMatchObject({ to: 'mei@example.com', subject: '新年快乐! Your order receipt CNY-0001' });
     expect(server.emails[0].body).toContain('3 x RM53.00 = RM159.00');
     expect(server.emails[0].body).toContain('Promo discount: -RM10.00');
     expect(server.emails[0].body).toContain('Total: RM149.00');
+    for (const text of ['新年快乐', 'CNY-0001', 'RM159.00', '-RM10.00', 'RM149.00', 'Not paid yet']) {
+      expect(server.emails[0].htmlBody).toContain(text);
+    }
+  });
+
+  it('shows customer text in the receipt as text, never as markup', () => {
+    const notes = '<a href="https://example.com">Win & claim</a>';
+    server.call('placeOrder', order({ customer: { ...customer, notes } }));
+    const { htmlBody } = server.emails[0];
+    expect(htmlBody).toContain('&lt;a href=&quot;https://example.com&quot;&gt;Win &amp; claim&lt;/a&gt;');
+    expect(htmlBody).not.toContain('<a ');
   });
 
   it('asks for missing permissions during setup', () => {

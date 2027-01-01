@@ -3,9 +3,9 @@ import { MailOrderNotifier } from './mail-order-notifier';
 import { PASSWORD_PROPERTY, ScriptSellerSessions } from './script-seller-sessions';
 import { Cell, replaceRows } from './sheet-helpers';
 import { SHEETS, SheetOrderStore, toProductRow } from './sheet-order-store';
+import { TIME_ZONE } from './time-zone';
 
 const SPREADSHEET_PROPERTY = 'SPREADSHEET_ID';
-const TIME_ZONE = 'Asia/Kuala_Lumpur';
 const RATE_WINDOW_SECONDS = 600;
 /** Most requests of one kind in ten minutes, for all visitors together. */
 const RATE_LIMITS: Partial<Record<Action, number>> = { logIn: 20, placeOrder: 100 };
