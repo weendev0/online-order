@@ -47,7 +47,7 @@ On an iPhone, open the address in Safari, then tap **Share > Add to Home Screen*
 - **Excel:** in the seller app, open **More > Download Excel**, or use **File > Download** in Google Sheets.
 - **Stop orders after a date:** in the seller app, open **More > Last order date**.
 - **Change where customers pay:** edit the **Payment** sheet, one account in each row. Type `'` before a number that starts with 0.
-- **Plan a delivery:** in the seller app, tick **Group by email**, then set the date and remark for that customer's orders.
+- **Plan a delivery:** in the seller app, tick **Group by email**, then set the date and remark for that customer's orders. To plan one order only, open that order.
 - **New order emails:** in the seller app, open **More > New order emails** to turn them on or off and choose who gets them.
 - **Emails:** summaries are sent from the Google account that deployed the web app. Run `setup` and deploy with that same account. A free account can send to about 100 people a day, counting the customer and each seller for every order;
   after that, orders are still saved and the customer is asked to take a screenshot.

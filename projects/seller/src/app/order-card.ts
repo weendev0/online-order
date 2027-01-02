@@ -2,13 +2,14 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
 import { ORDER_STATUSES, Order, OrderStatus, SetContents } from '@core';
 import { RinggitPipe, SetContentsList } from '@ui';
+import { DeliveryPlanForm } from './delivery-plan-form';
 import { NEXT_STEPS } from './order-steps';
 import { ResendReceipt } from './resend-receipt';
 
 /** Tap to open the details. The main button moves the order to its next step. */
 @Component({
   selector: 'app-order-card',
-  imports: [DatePipe, ResendReceipt, RinggitPipe, SetContentsList],
+  imports: [DatePipe, DeliveryPlanForm, ResendReceipt, RinggitPipe, SetContentsList],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button type="button" class="heading" [attr.aria-expanded]="isOpen()" (click)="isOpen.set(!isOpen())">
@@ -40,16 +41,11 @@ import { ResendReceipt } from './resend-receipt';
         @if (order().customer.fulfilment === 'Delivery') {
           <p class="user-text">{{ order().customer.address || 'No address yet' }}</p>
         }
-        @if (order().delivery.date; as date) {
-          <p>{{ order().customer.fulfilment }} date: {{ date | date: 'EEE, d MMM yyyy' }}</p>
-        }
-        @if (order().delivery.remark; as remark) {
-          <p class="user-text">Remark: {{ remark }}</p>
-        }
         @if (order().customer.notes) {
           <p class="user-text">Notes: {{ order().customer.notes }}</p>
         }
         <p class="muted">Ordered {{ order().createdAt | date: 'd MMM, h:mm a' }}</p>
+        <app-delivery-plan-form [orders]="[order()]" />
         <div class="row">
           <label>
             Status

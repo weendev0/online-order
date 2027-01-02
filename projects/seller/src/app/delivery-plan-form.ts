@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSign
 import { DeliveryPlan, MAX_TEXT_LENGTH, NO_DELIVERY_PLAN, Order } from '@core';
 import { SellerStore } from './seller-store';
 
-/** Sets one delivery date and remark for several orders at once. */
+/** Sets the delivery date and remark of one order, or of several orders at once. */
 @Component({
   selector: 'app-delivery-plan-form',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -29,7 +29,7 @@ import { SellerStore } from './seller-store';
         {{ isSaving() ? 'Saving…' : orders().length === 1 ? 'Save' : 'Save for ' + orders().length + ' orders' }}
       </button>
       <p role="status">
-        @if (result() === 'saved') {
+        @if (result() === 'saved' && !canSave()) {
           <span class="saved">✓ Saved</span>
         } @else if (result() === 'failed') {
           <span class="failed">{{ store.error() || 'It was not saved. Please try again.' }}</span>
@@ -79,8 +79,8 @@ export class DeliveryPlanForm {
   }
 
   protected async save(): Promise<void> {
-    this.result.set('');
     this.isSaving.set(true);
+    this.change({ remark: this.plan().remark.trim() });
     const isSaved = await this.store.planDelivery(this.orders(), this.plan());
     this.isSaving.set(false);
     this.result.set(isSaved ? 'saved' : 'failed');
